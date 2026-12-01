@@ -19,7 +19,7 @@ async function checkSolana(c: Connection, tx: VerifiedTx): Promise<Check> {
 
 async function checkNear(tx: VerifiedTx): Promise<Check> {
   try {
-    const res = await fetch(config.nearRpc(), {
+    const res = await fetch(config.nearArchivalRpc(), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: "kedge", method: "tx", params: { tx_hash: tx.hash, sender_account_id: "kedge-reserve.testnet", wait_until: "FINAL" } }),
@@ -59,6 +59,7 @@ export const GET = route(async () => {
       const r = t.chain === "solana-devnet" ? await checkSolana(c, t) : t.chain === "near-testnet" ? await checkNear(t) : await checkTidepool(t);
       checks.push(r);
       if (t.chain === "solana-devnet") await new Promise((ok) => setTimeout(ok, 250));
+      else await new Promise((ok) => setTimeout(ok, 80));
     }
   };
   await Promise.all([worker(), worker(), worker()]);

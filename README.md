@@ -166,7 +166,8 @@ Needs Node 24 (`node:sqlite`). The NEAR reserve needs Tidepool test USDC; the ke
 | Landing | App (demo account) |
 | --- | --- |
 | [![Landing](docs/shots/landing-light.png)](docs/shots/landing-light.png) | [![App](docs/shots/app-light.png)](docs/shots/app-light.png) |
-| [Docs](docs/shots/docs-light.png) | [Replay (the 10 Oct crash, real receipts)](docs/shots/replay-dark.png) |
+| [![CoinGecko data](docs/shots/coingecko-data-light.png)](docs/shots/coingecko-data-light.png) | [![Replay (10 Oct crash, real receipts)](docs/shots/replay-dark.png)](docs/shots/replay-dark.png) |
+| [![Docs](docs/shots/docs-light.png)](docs/shots/docs-light.png) | |
 
 ## Attribution
 
