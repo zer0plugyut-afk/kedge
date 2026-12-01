@@ -40,7 +40,10 @@ export type TopUpRow = { id: number; wallet: string; position_id: number | null;
 export const store = {
   guard(wallet: string): Guard & { saved: boolean } {
     const r = open().prepare("SELECT json FROM guards WHERE wallet = ?").get(wallet) as { json: string } | undefined;
-    return r ? { ...DEFAULT_GUARD, ...(JSON.parse(r.json) as Partial<Guard>), saved: true } : { ...DEFAULT_GUARD, saved: false };
+    if (!r) return { ...DEFAULT_GUARD, saved: false };
+    const parsed = JSON.parse(r.json) as Partial<Guard>;
+    // Guards saved before fundingSource existed were paid from the shared reserve.
+    return { ...DEFAULT_GUARD, ...parsed, fundingSource: parsed.fundingSource ?? "reserve", saved: true };
   },
   saveGuard(wallet: string, g: Guard) {
     open().prepare("INSERT INTO guards (wallet, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(wallet) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at").run(wallet, JSON.stringify(g), Date.now());

@@ -11,7 +11,9 @@ import { readAccounts } from "./velocity";
  */
 export async function ensureDemo() {
   const wallet = config.demo().publicKey.toBase58();
-  if (!store.guard(wallet).saved) store.saveGuard(wallet, { ...DEFAULT_GUARD, maxTopUp: 10, dailyCap: 60, cooldownMin: 5, fundingSource: "reserve" });
+  const current = store.guard(wallet);
+  if (!current.saved) store.saveGuard(wallet, { ...DEFAULT_GUARD, maxTopUp: 10, dailyCap: 60, cooldownMin: 5, fundingSource: "reserve" });
+  else if (current.fundingSource !== "reserve") store.saveGuard(wallet, { ...current, fundingSource: "reserve", evmAddress: null });
   if (store.openPositions(wallet).length) return;
   const acct = (await readAccounts([wallet])).get(wallet);
   if (!acct?.exists) return;
