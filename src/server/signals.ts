@@ -2,7 +2,7 @@ import "server-only";
 import { MARKETS, marketById, type Market, type MarketId } from "@/lib/markets";
 import { phoenixTickers, poolTrades, prices, recentPrices, solanaPools, tradeFlow, type TradeFlow } from "./coingecko";
 import { phoenixSpecs } from "./phoenix";
-import { fundingPerDay, liquidityGrade, sigmaBlend, type Liquidity, type Pool } from "@/lib/risk/engine";
+import { applyDexGap, fundingPerDay, liquidityGrade, measureDexGap, sigmaBlend, type DexGap, type Liquidity, type Pool } from "@/lib/risk/engine";
 import { velocityMarkets } from "./velocity";
 
 /**
@@ -19,6 +19,8 @@ export type MarketSignals = {
   liquidity: Liquidity | null;
   pools: (Pool & { priceUsd: number })[];
   dexGapPct: number | null;
+  dexGapCrossPct: number | null;
+  dexGap: DexGap;
   fundingRatePct: number | null;
   fundingIntervalSeconds: number;
   openInterestUsd: number | null;
@@ -51,6 +53,8 @@ async function one(m: Market, spot: Record<string, { usd: number; change24h: num
       note: `${liquidity.note}; lead pool net-sold $${Math.round(Math.abs(flow.netUsd)).toLocaleString("en-US")} in ${flow.windowMin}m`,
     };
   }
+  const gap = measureDexGap(s?.usd ?? 0, pools);
+  liquidity = applyDexGap(liquidity, gap);
   const t = tickers[m.phoenix.toUpperCase()];
   const spec = specs.get(m.phoenix);
   const vm = m.velocityIndex !== undefined ? vel?.find((x) => x.index === m.velocityIndex) : undefined;
@@ -63,7 +67,9 @@ async function one(m: Market, spot: Record<string, { usd: number; change24h: num
     vol1hPct: sigma === null ? null : sigma * Math.sqrt(60) * 100,
     liquidity,
     pools,
-    dexGapPct: top && s ? ((top.priceUsd - s.usd) / s.usd) * 100 : null,
+    dexGapPct: gap.vsAggregatePct,
+    dexGapCrossPct: gap.crossPoolPct,
+    dexGap: gap,
     fundingRatePct: t?.ratePct ?? null,
     fundingIntervalSeconds: spec?.fundingIntervalSeconds ?? 3600,
     openInterestUsd: t?.openInterestUsd ?? null,

@@ -26,6 +26,7 @@ No auth for reads. Base: https://kedge-production.up.railway.app
     curl -s https://kedge-production.up.railway.app/api/risk/FARTCOIN
     curl -s -X POST https://kedge-production.up.railway.app/api/demo/run
     curl -s https://kedge-production.up.railway.app/api/verify
+    curl -s 'https://kedge-production.up.railway.app/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z'  # dry run, never spends
 
 One-shot: `KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-check.mjs`
 Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… node scripts/agent-demo.mjs`
@@ -35,7 +36,7 @@ Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… n
 - /coins/{id}/market_chart?days=1 — 5-minute σ
 - /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; BTC OHLC from 2013, SOL from 2020)
 - /coins/{id}/ohlc and /ohlc/range — longer charts
-- /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier
+- /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier; each pool vs CoinGecko aggregate and cross-pool divergence
 - /onchain/networks/solana/pools/{pool}/ohlcv/minute — 5-minute DEX candles, crash replays
 - /onchain/networks/solana/pools/{pool}/trades — 15-minute net flow
 - /derivatives/exchanges/phoenix — funding and open interest
@@ -51,6 +52,7 @@ Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached serv
 - GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60
 - GET /api/replay — crash scenarios and any running replay
 - GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko
+- GET /api/mainnet/simulate?trader={wallet} — Mainnet dry run: Phoenix + Velocity positions, decide() as 'dry run', NEAR Intents 1Click quotes with dry: true. signed: false, spent: false. Never sends a transaction.
 
 ## Write
 - POST /api/faucet {wallet, sol:true} — 1,000 dUSDT + up to 0.05 devnet SOL, once per wallet per 12 h

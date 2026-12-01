@@ -26,6 +26,8 @@ export type DecisionInputs = {
   liquidityGrade: string | null;
   liquidityMultiplier: number | null;
   tradeFlowNetUsd: number | null;
+  dexGapPct: number | null;
+  dexGapCrossPct: number | null;
   fundingPerDay: number | null;
   mmr: number;
   marginSource: string;
@@ -63,6 +65,8 @@ export function inputsFor(p: PositionRow, s: MarketSignals, price: number, acct:
     liquidityGrade: s.liquidity?.grade ?? null,
     liquidityMultiplier: s.liquidity?.multiplier ?? null,
     tradeFlowNetUsd: s.tradeFlow?.netUsd ?? null,
+    dexGapPct: s.dexGapPct,
+    dexGapCrossPct: s.dexGapCrossPct,
     fundingPerDay: funding(p.side, p.size * price, s),
     mmr: s.mmr,
     marginSource: s.marginSource,

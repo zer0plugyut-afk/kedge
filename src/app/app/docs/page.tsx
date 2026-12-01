@@ -17,6 +17,7 @@ const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "delegate", title: "Delegate access", icon: "key" },
   { id: "allowance", title: "Source-chain allowance", icon: "lock" },
   { id: "decide", title: "How the keeper decides", icon: "robot" },
+  { id: "mainnet", title: "Mainnet path", icon: "eye" },
   { id: "topup", title: "The cross-chain top-up", icon: "bridge" },
   { id: "log", title: "Decision log and receipts", icon: "log" },
   { id: "revoke", title: "How to revoke", icon: "x-circle" },
@@ -80,7 +81,7 @@ export default function Docs() {
               <PhoenixLink>Phoenix</PhoenixLink> is a Solana perp DEX by Ellipsis Labs (<a href="https://www.phoenix.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>, <PhoenixLink>docs</PhoenixLink>). It is mainnet-only, so Kedge watches trader margin and CoinGecko-priced markets and does not sign or move funds.
             </Box>
           </div>
-          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported as a trading venue in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against), Flash Trade (devnet exists but deposits are owner-signed and the oracle also looks stale; we did not integrate it), and mainnet Velocity or Phoenix fills (this hackathon build stays on testnet / paper).</p>
+          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported as a trading venue in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against) and Flash Trade (devnet exists but deposits are owner-signed and the oracle also looks stale; we did not integrate it). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
         </Section>
 
         <Section id="account" title="Your Velocity account" icon="wallet">
@@ -126,7 +127,7 @@ export default function Docs() {
         </Section>
 
         <Section id="decide" title="How the keeper decides" icon="robot">
-          <p>Every 15 seconds, for each open position, with one cached CoinGecko read per market shared by all users:</p>
+          <p>Every 15 seconds, for each open position, with one cached CoinGecko read per market shared by all users. The read is more than a price: aggregate vs each DEX pool, depth, 15-minute trade flow, OHLC-history volatility and Phoenix funding all flow into decide().</p>
           <div className="scrollbar-none -mx-1 overflow-x-auto px-1">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
@@ -140,7 +141,7 @@ export default function Docs() {
                 <tr><td>Price</td><td><Mono>/simple/price</Mono></td><td>Equity, health, distance to liquidation</td></tr>
                 <tr><td>Volatility</td><td><Mono>/coins/{"{id}"}/market_chart</Mono> (5-min, 24 h)</td><td>σ per √minute; the larger of the 24 h and last-30-min estimate</td></tr>
                 <tr><td>Pool liquidity</td><td><Mono>/onchain/networks/solana/tokens/{"{mint}"}/pools</Mono></td><td>Orca / Meteora / Raydium depth → grade A–D → σ multiplier 1.0–1.6 (+0.15 if a pool moved 5% in an hour)</td></tr>
-                <tr><td>DEX lead</td><td>same pools, top pool price vs aggregate</td><td>Shown as DEX gap; pools often move first</td></tr>
+                <tr><td>Aggregate vs DEX prices</td><td><Mono>/onchain/networks/solana/tokens/{"{mint}"}/pools</Mono></td><td>CoinGecko aggregate vs each Orca / Meteora / Raydium pool price, and the widest cross-pool gap. A 1.5% lead-pool gap or a 1% cross-pool gap raises the σ multiplier.</td></tr>
                 <tr><td>Funding</td><td><Mono>/derivatives/exchanges/phoenix</Mono></td><td>Funding cost per day on the position</td></tr>
                 <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>24h charts and crash replays (5-minute)</td></tr>
                 <tr><td>OHLC</td><td><Mono>/coins/{"{id}"}/ohlc</Mono> and <Mono>/ohlc/range</Mono></td><td>30-day to max charts (BTC from 2013, SOL from 2020)</td></tr>
@@ -167,6 +168,27 @@ export default function Docs() {
             ]}
           />
           <Note>MMR comes from the venue: Velocity's on-chain perp market account for SOL, BTC and ETH, and Phoenix's live market spec for long-tail markets (maintenance = 1/max leverage × maintenance factor).</Note>
+        </Section>
+
+
+        <Section id="mainnet" title="Mainnet path" icon="eye">
+          <p>The Testnet/Mainnet switch in the top bar is persisted in <Mono>localStorage</Mono> (<Mono>kedge:network</Mono>). Mainnet mode is a dry run: Kedge <b>never signs or sends a mainnet transaction</b> and never spends funds. Try it at <a href="/app/mainnet" className="underline decoration-ink/25 underline-offset-[3px]">/app/mainnet</a> or <Mono>GET /api/mainnet/simulate?trader={"{wallet}"}</Mono>.</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Box title="What changes on a live mainnet build" icon="sliders">
+              <ul className="list-disc space-y-1 pl-5">
+                <li>Solana RPC: devnet → mainnet-beta (sends would go here; this build does not send).</li>
+                <li>Velocity program ID stays <Mono>vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P</Mono>, but it is a separate mainnet deployment. Live state is read from <a href="https://data.velocity.exchange" className="underline decoration-ink/25 underline-offset-[3px]">data.velocity.exchange</a>.</li>
+                <li>Phoenix is already mainnet-only; the dry run uses the same public trader-state API.</li>
+                <li>Cross-chain quotes: Tidepool (testnet of NEAR Intents) → official <a href="https://1click.chaindefuser.com" className="underline decoration-ink/25 underline-offset-[3px]">1Click</a> at <Mono>https://1click.chaindefuser.com</Mono>, always with <Mono>dry: true</Mono>.</li>
+                <li>Source-chain allowance: the shared custodial testnet reserve would be replaced by a per-user allowance in the trader's own wallet (ERC-20 approve or a capped NEAR function-call key). That contract is not built, because it would require funds.</li>
+                <li>Oracles: Velocity devnet is stale, so testnet positions stay paper. Velocity mainnet oracles are live; the dry run still prices risk with CoinGecko and reports the venue's own health and liquidation price.</li>
+              </ul>
+            </Box>
+            <Box title="Live today versus what needs funds" icon="shield">
+              <p className="mb-2"><b>Live, read-only (zero spend):</b> Phoenix trader state, Velocity mainnet open positions and collateral, the CoinGecko <Mono>decide()</Mono> engine, and real 1Click quotes with <Mono>dry: true</Mono> (amount, fee, ETA, route; no deposit address).</p>
+              <p><b>Needs funds — not built, not run:</b> a per-user allowance, a mainnet deposit-only Velocity delegate, a live (<Mono>dry: false</Mono>) Intents settlement, and a Solana USDC → Velocity margin deposit.</p>
+            </Box>
+          </div>
         </Section>
 
         <Section id="topup" title="The cross-chain top-up" icon="bridge">
@@ -229,7 +251,7 @@ curl -s https://kedge-production.up.railway.app/api/account/<wallet>  # collater
 curl -s https://kedge-production.up.railway.app/api/log/<wallet>      # decisions with inputs, top-ups with receipts
 curl -s -X POST https://kedge-production.up.railway.app/api/replay -H 'content-type: application/json' \\
   -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
-          <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/chains</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono> and <Mono>GET /api/verify</Mono>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
+          <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/chains</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono>, <Mono>GET /api/verify</Mono> and <Mono>GET /api/mainnet/simulate?trader={"{wallet}"}</Mono> (dry run, never spends). Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
         </Section>
       </article>
     </div>

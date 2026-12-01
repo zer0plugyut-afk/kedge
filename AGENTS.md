@@ -59,6 +59,14 @@ Faucet → one-tx setup (account, deposit, delegate) → signed `save-guard` →
 KEDGE_URL=$H node scripts/agent-check.mjs
 ```
 
+### 7. Mainnet dry run (never spends)
+
+```bash
+curl -s "$H/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z" | jq '{dryRun, signed, spent, decisions: [.decisions[] | {venue, market, action, amount}], quotes: [.quotes[] | {origin: .originLabel, out: .amountOut, fee: .feeUsd, eta: .etaSeconds, dry: .dry}]}'
+```
+
+The in-app Testnet/Mainnet switch is a zero-spend dry run: live Phoenix and Velocity positions, the same CoinGecko `decide()` engine, and 1Click quotes with `dry: true`. It never signs or sends a mainnet transaction.
+
 ## Working on this repo
 
 - Next.js 16 App Router, TypeScript, Tailwind 4. Node 24 (uses `node:sqlite`).
@@ -74,3 +82,5 @@ KEDGE_URL=$H node scripts/agent-check.mjs
 - One keeper serves all users. Guard settings, caps, daily budget and the decision log are per wallet. A top-up only ever deposits into that user's Velocity account.
 - If a wallet already has a Velocity account, setup skips creation and only asks for the deposit-only delegate and limits. The walkthrough (`kedge:onboarding` in localStorage) explains both paths; it is skippable and re-openable from the help button.
 - Official CoinGecko / Velocity / Phoenix marks live in `public/brand/` (see SOURCE.txt). Do not recolor them.
+
+- Mainnet mode (`kedge:network` in localStorage) is read-only. `/api/mainnet/simulate` must always set `dry: true` on 1Click and must never broadcast a transaction.

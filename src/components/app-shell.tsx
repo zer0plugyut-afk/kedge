@@ -15,6 +15,7 @@ import { Icon, type IconName } from "./ui/icons";
 import { Button, Segmented } from "./ui/ui";
 import { useViewed } from "./viewed";
 import { requestWalkthrough, WalkthroughRoot } from "./onboarding";
+import { MainnetBanner, NetworkSwitch, useNetwork } from "./network-mode";
 import { WalletChip } from "./wallet";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
@@ -25,6 +26,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/replay", label: "Replay a crash", icon: "replay" },
   { href: "/app/backtest", label: "Backtest", icon: "backtest" },
   { href: "/app/phoenix", label: "Phoenix watch", icon: "phoenix" },
+  { href: "/app/mainnet", label: "Mainnet dry run", icon: "eye" },
   { href: "/app/data", label: "CoinGecko data", icon: "pulse" },
 ];
 const NAV_BOTTOM: { href: string; label: string; icon: IconName }[] = [
@@ -69,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <main className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-20 sm:px-6 lg:px-8">
+              <MainnetBanner />
               <DemoBanner />
               {children}
             </main>
@@ -97,10 +100,18 @@ function NavItem({ href, label, icon, active }: { href: string; label: string; i
 
 /** The sidebar's main button: set up a guard first, then open positions. */
 function PrimaryAction() {
+  const { mode } = useNetwork();
   const open = useOpenModal();
   const { mine } = useViewed();
   const acct = useAccount(mine);
   const ready = !!acct.data?.velocity.exists && acct.data.delegateOk;
+  if (mode === "mainnet") {
+    return (
+      <Button href="/app/mainnet" variant="primary" icon="eye" size="lg" className="w-full">
+        Mainnet dry run
+      </Button>
+    );
+  }
   return ready ? (
     <Button variant="primary" icon="plus" size="lg" className="w-full" onClick={() => open("open")}>
       Open position
@@ -131,15 +142,17 @@ function KeeperCard() {
 }
 
 function TopBar() {
+  const { mode } = useNetwork();
   return (
     <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-2 border-b border-ink/[0.06] bg-paper/75 pr-3 pl-4 backdrop-blur-xl sm:pr-4 sm:pl-6">
       <Link href="/" aria-label="Kedge home" className="shrink-0">
         <Brand size={30} text="text-[23px]" />
       </Link>
       <div className="flex min-w-0 items-center gap-2">
-        <span className="hidden items-center gap-1.5 rounded-full bg-well px-3 py-1.5 text-[13px] text-ink/70 md:inline-flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#9b87f5]" />
-          Velocity · Solana devnet
+        <NetworkSwitch />
+        <span className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] md:inline-flex ${mode === "mainnet" ? "bg-tail/15 text-tail-ink" : "bg-well text-ink/70"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${mode === "mainnet" ? "bg-tail-ink" : "bg-[#9b87f5]"}`} />
+          {mode === "mainnet" ? "Mainnet · dry run" : "Velocity · Solana devnet"}
         </span>
         <Link href="/app/docs" className="hidden h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[14px] text-ink/75 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink sm:inline-flex">
           <Icon name="docs" size={17} />

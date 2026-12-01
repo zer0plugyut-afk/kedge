@@ -96,6 +96,8 @@ function Row({ e }: { e: Event }) {
                 <KV k="σ per √min" v={num(d.inputs.sigma as number, 5)} />
                 <KV k="σ 1h" v={pct(d.inputs.vol1hPct as number, 2)} />
                 <KV k="Liquidity grade" v={`${(d.inputs.liquidityGrade as string) ?? "major"}${d.inputs.liquidityMultiplier ? ` ×${d.inputs.liquidityMultiplier}` : ""}`} />
+                {d.inputs.dexGapPct != null ? <KV k="vs aggregate" v={`${Number(d.inputs.dexGapPct).toFixed(2)}%`} /> : null}
+                {d.inputs.dexGapCrossPct != null ? <KV k="Cross-pool gap" v={`${Number(d.inputs.dexGapCrossPct).toFixed(2)}%`} /> : null}
                 <KV k="Funding / day" v={usd(d.inputs.fundingPerDay as number)} />
                 <KV k="Maint. ratio" v={pct((d.inputs.mmr as number) * 100, 2)} />
                 <KV k="Margin" v={usd(d.inputs.margin as number)} />

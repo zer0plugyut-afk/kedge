@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_GUARD, decide, health, liquidationPrice, liquidityGrade, normCdf, priceAtHealth, sigmaPerSqrtMinute, topUpForHealth, touchProbability, type Position } from "./engine.ts";
+import { DEFAULT_GUARD, applyDexGap, decide, health, liquidationPrice, liquidityGrade, measureDexGap, normCdf, priceAtHealth, sigmaPerSqrtMinute, topUpForHealth, touchProbability, type Position } from "./engine.ts";
 
 const long: Position = { side: "long", size: 10, entry: 100, collateral: 200, mmr: 0.05 };
 const short: Position = { side: "short", size: 10, entry: 100, collateral: 200, mmr: 0.05 };
@@ -75,4 +75,24 @@ test("sigmaBlend picks up a fast regime", async () => {
   const calm: [number, number][] = Array.from({ length: 30 }, (_, i) => [i * 300_000, 100 + (i % 2 ? 0.1 : -0.1)]);
   const shock: [number, number][] = [...calm, [30 * 300_000, 95], [31 * 300_000, 88]];
   assert.ok(sigmaBlend(shock)! > sigmaPerSqrtMinute(shock)!);
+});
+
+test("dex gap measures aggregate vs each pool and cross-pool divergence", () => {
+  const gap = measureDexGap(10, [
+    { dex: "orca", name: "A", address: "a", reserveUsd: 1000, volume24hUsd: 1, change1hPct: 0, priceUsd: 10.2 },
+    { dex: "raydium", name: "B", address: "b", reserveUsd: 800, volume24hUsd: 1, change1hPct: 0, priceUsd: 9.8 },
+    { dex: "meteora", name: "C", address: "c", reserveUsd: 500, volume24hUsd: 1, change1hPct: 0, priceUsd: 10.0 },
+  ]);
+  close(gap.vsAggregatePct, 2);
+  close(gap.crossPoolPct, (10.2 - 9.8) / 10 * 100);
+  assert.deepEqual(gap.widePair, { low: "raydium", high: "orca" });
+  const liq = liquidityGrade(gap.pools.map((p) => ({ dex: p.dex, name: p.name, address: p.address, reserveUsd: p.reserveUsd, volume24hUsd: 1, change1hPct: 0 })));
+  const bumped = applyDexGap(liq, gap)!;
+  assert.ok(bumped.multiplier > liq.multiplier);
+  assert.match(bumped.note, /disagree|aggregate/i);
+  const calm = measureDexGap(10, [
+    { dex: "orca", name: "A", address: "a", reserveUsd: 1000, volume24hUsd: 1, change1hPct: 0, priceUsd: 10.01 },
+    { dex: "raydium", name: "B", address: "b", reserveUsd: 800, volume24hUsd: 1, change1hPct: 0, priceUsd: 9.99 },
+  ]);
+  assert.equal(applyDexGap(liq, calm)!.multiplier, liq.multiplier);
 });

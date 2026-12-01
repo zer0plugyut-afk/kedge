@@ -28,6 +28,7 @@ await check("ohlc", "/api/coingecko/ohlc?market=SOL&days=max", { test: (j) => (j
 await check("trades", "/api/coingecko/trades?market=FARTCOIN", { test: (j) => j?.pool && `pool=${j.pool.dex} trades=${j.trades?.length}` });
 await check("risk", "/api/risk/FARTCOIN", { test: (j) => j?.decision?.action && `action=${j.decision.action} health=${j.decision.assessment?.health?.toFixed?.(1)}` });
 await check("demo", "/api/demo/run", { method: "POST", test: (j) => j?.demoOutput === true && j?.executedLive === false && j?.outcome?.unguarded === "liquidated" && `spent=${j.outcome.spent} topUps=${j.outcome.topUps}` });
+await check("mainnet", "/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z", { test: (j) => j?.dryRun === true && j?.signed === false && j?.spent === false && Array.isArray(j?.quotes) && `decisions=${j.decisions?.length ?? 0} quotes=${j.quotes?.length ?? 0}` });
 await check("verify", "/api/verify", { test: (j) => j?.ok === true && `ok=${j.ok} checked=${j.checked} passed=${j.passed} failed=${j.failed}` });
 await check("status", "/api/status", { test: (j) => j?.demoWallet && `demo=${j.demoWallet.slice(0,4)}… reserve=${j.treasury?.reserveUsdc}` });
 await check("markets", "/api/markets", { test: (j) => j?.markets?.length >= 8 && `n=${j.markets.length}` });

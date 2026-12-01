@@ -2,7 +2,7 @@
 
 # Kedge
 
-Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko price, volatility, Solana pool depth and trades, and [Phoenix](https://docs.phoenix.trade) funding every 15 seconds, and when the odds of liquidation climb it pulls USDC through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain.
+Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko — not just a price, but the aggregate USD price versus each Orca, Meteora and Raydium pool, pool depth, 15-minute trade flow, OHLC-history volatility, and [Phoenix](https://docs.phoenix.trade) funding — every 15 seconds, and when the odds of liquidation climb it pulls USDC through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain.
 
 - **Live app:** https://kedge-production.up.railway.app
 - **30 seconds:** open the live app (you're on the public demo account) → Replay a crash → watch the 10 Oct 2025 FARTCOIN long get liquidated without the guard and survive with it, with four real testnet receipts.
@@ -20,6 +20,7 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 - [How CoinGecko API is used](#how-coingecko-api-is-used)
 - [How Solana is used](#how-solana-is-used)
 - [Supported venues](#supported-venues)
+- [Mainnet path](#mainnet-path)
 - [Architecture](#architecture)
 - [Code structure](#code-structure)
 - [What's real, what's simulated](#whats-real-whats-simulated)
@@ -73,7 +74,7 @@ All calls go through `src/server/coingecko.ts`: **Pro base** `https://pro-api.co
 | `/coins/{id}/market_chart?days=1` | 5-minute closes → σ per √minute, blended with the last 30 minutes |
 | `/coins/{id}/market_chart/range` | Backtests. Hourly for 2–90 days, daily above 90 days (as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020) |
 | `/coins/{id}/ohlc` and `/ohlc/range` | 30-day / 1-year / max charts (OHLC, not close-only) |
-| `/onchain/networks/solana/tokens/{mint}/pools` | Orca / Meteora / Raydium depth → grade A–D → σ multiplier; spoofed pools dropped |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Orca / Meteora / Raydium depth → grade A–D → σ multiplier; each pool's price vs CoinGecko's aggregate, and cross-pool divergence (a 1% pool disagreement or 1.5% vs aggregate raises σ) |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | 5-minute DEX candles for the 24h chart and crash replays |
 | `/onchain/networks/solana/pools/{pool}/trades` | 15-minute net buy/sell on the lead pool; a net sell ≥ 3% of reserve bumps σ |
 | `/derivatives/exchanges/phoenix` | Funding rate and open interest per market |
@@ -106,10 +107,10 @@ kedge/
 ├── src/app/                  # Next.js App Router: landing, /app pages, API routes
 │   ├── page.tsx              # Landing
 │   ├── app/                  # Guarded app (overview, positions, guard, log, replay, backtest, Phoenix watch, CoinGecko data, docs, faucet)
-│   └── api/                  # JSON API, including /api/health, /api/chains, /api/coingecko/*, /api/risk, /api/demo/run, /api/verify
+│   └── api/                  # JSON API, including /api/health, /api/chains, /api/coingecko/*, /api/risk, /api/demo/run, /api/verify, /api/mainnet/simulate
 ├── src/components/           # UI: shell, walkthrough, setup/open modals, charts, CoinGecko/venue marks, source-chain picker
 ├── src/lib/                  # Shared types, markets, chains catalog, risk engine (pure, tested), verified txs
-├── src/server/               # Keeper, CoinGecko Pro client, Tidepool, NEAR/EVM payers, Velocity, Solana txs
+├── src/server/               # Keeper, CoinGecko Pro client, Tidepool, 1Click dry quotes, NEAR/EVM payers, Velocity, Solana txs
 ├── public/brand/             # Official CoinGecko, Velocity and Phoenix marks (see SOURCE.txt)
 ├── public/llms.txt           # Agent-oriented description + curl examples
 ├── scripts/                  # agent-check.mjs, agent-demo.mjs
@@ -117,6 +118,21 @@ kedge/
 ├── AGENTS.md                 # How an agent should operate this repo
 └── .env.example
 ```
+
+
+## Mainnet path
+
+The in-app **Testnet / Mainnet** switch (top bar, persisted as `kedge:network`) is a **zero-spend dry run**. Kedge never signs or sends a mainnet transaction.
+
+| Piece | Today (read-only, no funds) | A live mainnet build would change to |
+| --- | --- | --- |
+| Positions | [Phoenix](https://docs.phoenix.trade) public trader state; [Velocity](https://docs.velocity.exchange) mainnet open positions via [data.velocity.exchange](https://data.velocity.exchange) | Same reads, plus a deposit-only delegate on Velocity mainnet (needs the trader's signature and funds) |
+| Risk | The same CoinGecko `decide()` engine as testnet | Same engine; Velocity mainnet oracles are live (devnet's are stale, so testnet positions stay paper) |
+| Cross-chain quote | Real [NEAR Intents 1Click](https://docs.near-intents.org/api-reference/oneclick/request-a-swap-quote) quote with `dry: true` (USDC on Base, Arbitrum or Ethereum → USDC on Solana; amount, fee, ETA, route; no deposit address) | `dry: false` settlement, then a Solana USDC → Velocity margin deposit |
+| Allowance | Shared custodial testnet reserves | A per-user allowance in the trader's own wallet (not built — it would require funds) |
+| RPC / program | No mainnet sends. Velocity program id is `vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P` on both networks (separate deployments). | Sends would use Solana mainnet-beta RPC |
+
+Agent: `curl -s 'https://kedge-production.up.railway.app/api/mainnet/simulate?trader=<wallet>'`. In the app: `/app/mainnet`.
 
 ## Architecture
 

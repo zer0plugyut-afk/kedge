@@ -77,6 +77,8 @@ export type Signals = {
   liquidity: { grade: string; depthUsd: number; volume24hUsd: number; multiplier: number; maxMove1hPct: number; note: string } | null;
   pools: Pool[];
   dexGapPct: number | null;
+  dexGapCrossPct: number | null;
+  dexGap: { vsAggregatePct: number | null; crossPoolPct: number | null; leadDex: string | null; widePair: { low: string; high: string } | null; pools: { dex: string; name: string; address: string; priceUsd: number; reserveUsd: number; vsAggregatePct: number | null }[] } | null;
   fundingRatePct: number | null;
   fundingIntervalSeconds: number;
   openInterestUsd: number | null;

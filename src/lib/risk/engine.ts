@@ -227,3 +227,64 @@ export function decide(p: Position, s: Signals, g: Guard, pol: Policy): Decision
   if (pol.reserve < amount) return block(`The reserve holds ${pol.reserve.toFixed(2)}, less than the ${amount.toFixed(2)} needed.`);
   return { action: "top_up", amount: Math.round(amount * 100) / 100, reasons, assessment: a };
 }
+
+
+/**
+ * CoinGecko's aggregate /simple/price versus each Orca, Meteora and Raydium pool price from the onchain
+ * endpoints, plus how far those pools disagree with each other. Both numbers can scale σ before decide().
+ */
+export type DexGap = {
+  vsAggregatePct: number | null;
+  crossPoolPct: number | null;
+  leadDex: string | null;
+  widePair: { low: string; high: string } | null;
+  pools: { dex: string; name: string; address: string; priceUsd: number; reserveUsd: number; vsAggregatePct: number | null }[];
+};
+
+export function measureDexGap(aggregateUsd: number, pools: (Pool & { priceUsd: number })[]): DexGap {
+  const rows = pools.filter((p) => Number.isFinite(p.priceUsd) && p.priceUsd > 0);
+  const listed = rows.map((p) => ({
+    dex: p.dex,
+    name: p.name,
+    address: p.address,
+    priceUsd: p.priceUsd,
+    reserveUsd: p.reserveUsd,
+    vsAggregatePct: aggregateUsd > 0 ? ((p.priceUsd - aggregateUsd) / aggregateUsd) * 100 : null,
+  }));
+  const lead = listed[0] ?? null;
+  const prices = listed.map((p) => p.priceUsd);
+  let crossPoolPct: number | null = null;
+  let widePair: { low: string; high: string } | null = null;
+  if (prices.length >= 2) {
+    const lo = listed.reduce((a, b) => (a.priceUsd <= b.priceUsd ? a : b));
+    const hi = listed.reduce((a, b) => (a.priceUsd >= b.priceUsd ? a : b));
+    const mid = (lo.priceUsd + hi.priceUsd) / 2;
+    crossPoolPct = mid > 0 ? ((hi.priceUsd - lo.priceUsd) / mid) * 100 : null;
+    widePair = { low: lo.dex, high: hi.dex };
+  }
+  return {
+    vsAggregatePct: lead?.vsAggregatePct ?? null,
+    crossPoolPct,
+    leadDex: lead?.dex ?? null,
+    widePair,
+    pools: listed,
+  };
+}
+
+/** Bump the liquidity σ-multiplier when pools disagree with each other or with CoinGecko's aggregate. */
+export function applyDexGap(liq: Liquidity | null, gap: DexGap): Liquidity | null {
+  if (!liq) return liq;
+  let extra = 0;
+  const bits: string[] = [];
+  if (gap.crossPoolPct != null && gap.crossPoolPct >= 1) {
+    extra += 0.15;
+    const pair = gap.widePair ? `${gap.widePair.low} vs ${gap.widePair.high}` : "pools";
+    bits.push(`${pair} prices disagree by ${gap.crossPoolPct.toFixed(2)}%`);
+  }
+  if (gap.vsAggregatePct != null && Math.abs(gap.vsAggregatePct) >= 1.5) {
+    extra += 0.1;
+    bits.push(`lead ${gap.leadDex ?? "pool"} is ${gap.vsAggregatePct.toFixed(2)}% from CoinGecko's aggregate`);
+  }
+  if (!extra) return liq;
+  return { ...liq, multiplier: Math.round((liq.multiplier + extra) * 100) / 100, note: `${liq.note}; ${bits.join("; ")}` };
+}

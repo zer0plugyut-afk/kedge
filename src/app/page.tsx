@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { Button } from "@/components/ui/ui";
 import { CoinGeckoMark } from "@/components/coingecko-mark";
+import { MarketRead } from "@/components/market-read";
 import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/components/venue-mark";
 import { useMarkets, useStatus } from "@/lib/api";
 import { ago, compactUsd, num, pct, price } from "@/lib/format";
@@ -29,7 +30,7 @@ export default function Landing() {
             <Brand size={28} text="text-[22px]" />
           </Link>
           <nav className="hidden items-center gap-1 text-[14px] text-ink/60 md:flex">
-            {[["#problem", "Problem"], ["#how", "How it works"], ["#trust", "Trust"], ["#live", "Live data"]].map(([h, l]) => (
+            {[["#problem", "Problem"], ["#market", "How Kedge reads the market"], ["#how", "How it works"], ["#trust", "Trust"], ["#live", "Live data"]].map(([h, l]) => (
               <a key={h} href={h} className="rounded-full px-3 py-1.5 hover:bg-ink/[0.04] hover:text-ink">{l}</a>
             ))}
             <Link href="/app/docs" className="rounded-full px-3 py-1.5 hover:bg-ink/[0.04] hover:text-ink">Docs</Link>
@@ -94,11 +95,15 @@ export default function Landing() {
           </div>
         </Block>
 
+        <Block id="market" kicker="How Kedge reads the market" title="Every CoinGecko signal has a job in decide().">
+          <MarketRead />
+        </Block>
+
         {/* How */}
         <Block id="how" kicker="How it works" title="Signals in, margin out, receipts for every hop.">
           <ol className="grid gap-3 md:grid-cols-4">
             {([
-              { icon: "pulse" as const, title: "CoinGecko signals", body: "Price, 5-minute volatility, pool depth on Orca / Meteora / Raydium, and Phoenix funding, read once per market and shared." },
+              { icon: "pulse" as const, title: "CoinGecko signals", body: "Aggregate price versus each Orca, Meteora and Raydium pool, depth, 15-minute trade flow, OHLC-history volatility and Phoenix funding — all of it feeds decide()." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
               { icon: "bridge" as const, title: "Cross-chain top-up", body: <>You can fund your guard from any Tidepool-supported chain. Built for NEAR Intents; on testnet the swap runs on <TidepoolLink /> and lands as Velocity dUSDT on Solana, in about a minute.</> },
               { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
@@ -162,7 +167,7 @@ export default function Landing() {
           <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
             <div>
               <h2 className="text-[32px] leading-9 tracking-[-0.045em]">Try it with a test wallet.</h2>
-              <p className="mt-2 max-w-[56ch] text-[15px] leading-[22px] opacity-70">Connect Phantom or Solflare on devnet, claim test dUSDT, set up the guard in one transaction and open a paper long. Nothing on mainnet, nothing to pay.</p>
+              <p className="mt-2 max-w-[56ch] text-[15px] leading-[22px] opacity-70">Connect Phantom or Solflare on devnet, claim test dUSDT, set up the guard in one transaction and open a paper long. Or switch the app to Mainnet for a zero-spend dry run on real Phoenix and Velocity positions.</p>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/app" className="inline-flex h-12 items-center gap-2 rounded-full bg-paper px-6 text-[15px] text-ink hover:opacity-90">Open app <Icon name="arrow-right" size={16} /></Link>
