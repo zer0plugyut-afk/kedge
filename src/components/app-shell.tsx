@@ -26,6 +26,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/replay", label: "Replay a crash", icon: "replay" },
   { href: "/app/backtest", label: "Backtest", icon: "backtest" },
   { href: "/app/phoenix", label: "Phoenix watch", icon: "phoenix" },
+  { href: "/app/flash", label: "Flash watch", icon: "bolt" },
   { href: "/app/mainnet", label: "Mainnet dry run", icon: "eye" },
   { href: "/app/data", label: "CoinGecko data", icon: "pulse" },
 ];
@@ -146,7 +147,7 @@ function TopBar() {
   return (
     <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between gap-2 border-b border-ink/[0.06] bg-paper/75 pr-3 pl-4 backdrop-blur-xl sm:pr-4 sm:pl-6">
       <Link href="/" aria-label="Kedge home" className="shrink-0">
-        <Brand size={30} text="text-[23px]" />
+        <Brand size={30} text="hidden text-[23px] min-[480px]:inline" />
       </Link>
       <div className="flex min-w-0 items-center gap-2">
         <NetworkSwitch />
@@ -158,7 +159,7 @@ function TopBar() {
           <Icon name="docs" size={17} />
           Docs
         </Link>
-        <Link href="/app/faucet" aria-label="Faucet: get test tokens" title="Faucet: test tokens" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink">
+        <Link href="/app/faucet" aria-label="Faucet: get test tokens" title="Faucet: test tokens" className="hidden h-10 w-10 sm:grid shrink-0 place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink">
           <Icon name="faucet" size={18} />
         </Link>
         <button
@@ -166,7 +167,7 @@ function TopBar() {
           onClick={() => requestWalkthrough()}
           aria-label="How Kedge works"
           title="How Kedge works"
-          className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink"
+          className="hidden h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink sm:grid"
         >
           <Icon name="docs" size={18} />
         </button>

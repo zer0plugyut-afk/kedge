@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   // The Velocity SDK, web3.js and near-api-js run only in the server (keeper and API routes); keep them out of the bundler.
   agentRules: false,
   devIndicators: false,
-  serverExternalPackages: ["@velocity-exchange/sdk", "@solana/web3.js", "@solana/spl-token", "near-api-js"],
+  serverExternalPackages: ["@velocity-exchange/sdk", "@solana/web3.js", "@solana/spl-token", "near-api-js", "@coral-xyz/anchor"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

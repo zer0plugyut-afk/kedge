@@ -7,6 +7,7 @@ import { store, type PositionRow } from "./store";
 import { busy, runTopUp, treasury, walletPullAvailable } from "./topup";
 import { readAccounts, type VelocityAccount } from "./velocity";
 import { shared } from "./global";
+import { flashCycle } from "./flash";
 
 /**
  * The keeper loop. Every cycle: one CoinGecko read per market (shared cache), one Velocity batch read for all guarded
@@ -172,6 +173,8 @@ export function startKeeper() {
     } catch (e) {
       state.lastError = (e as Error).message.slice(0, 200);
     }
+    // Flash Trade (devnet) guards: every fourth cycle (60 s), reads cached per wallet.
+    if (state.cycles % 4 === 1) await flashCycle().catch((e) => console.error("[kedge] flash cycle:", (e as Error).message.slice(0, 200)));
     setTimeout(loop, CYCLE_MS);
   };
   setTimeout(loop, 3000);

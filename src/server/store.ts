@@ -28,6 +28,7 @@ function open(): DatabaseSync {
       status TEXT NOT NULL, steps TEXT NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER);
     CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS faucet (wallet TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS flash_guards (wallet TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated_at INTEGER NOT NULL);
   `);
   return db;
 }
@@ -133,6 +134,17 @@ export const store = {
   },
   faucetTotal(sinceMs: number): number {
     return (open().prepare("SELECT COUNT(*) AS n FROM faucet WHERE at > ?").get(Date.now() - sinceMs) as { n: number }).n;
+  },
+  /** Wallets that asked the keeper to watch their Flash Trade (devnet) positions. */
+  flashGuard(wallet: string): boolean {
+    const r = open().prepare("SELECT enabled FROM flash_guards WHERE wallet = ?").get(wallet) as { enabled: number } | undefined;
+    return !!r?.enabled;
+  },
+  setFlashGuard(wallet: string, enabled: boolean) {
+    open().prepare("INSERT INTO flash_guards (wallet, enabled, updated_at) VALUES (?, ?, ?) ON CONFLICT(wallet) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at").run(wallet, enabled ? 1 : 0, Date.now());
+  },
+  flashGuarded(): string[] {
+    return (open().prepare("SELECT wallet FROM flash_guards WHERE enabled = 1").all() as { wallet: string }[]).map((r) => r.wallet);
   },
   recordFaucet(wallet: string) {
     open().prepare("INSERT INTO faucet (wallet, at) VALUES (?, ?)").run(wallet, Date.now());

@@ -10,12 +10,15 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/lib/risk/*.test.ts",
     "agent-demo": "node scripts/agent-demo.mjs",
-    "agent-check": "node scripts/agent-check.mjs"
+    "agent-check": "node scripts/agent-check.mjs",
+    "flash-check": "tsx scripts/flash-check.ts"
   },
   "engines": {
     "node": "24.x"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@flash_trade/flash-sdk-v2": "^1.1.2",
     "@number-flow/react": "^0.6.2",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-dialog": "^1.3.1",
