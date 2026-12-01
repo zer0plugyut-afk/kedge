@@ -7,14 +7,24 @@ export const dynamic = "force-dynamic";
 
 type Check = VerifiedTx & { ok: boolean; error?: string; slot?: number; err?: unknown };
 
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
 async function checkSolana(c: Connection, tx: VerifiedTx): Promise<Check> {
-  try {
-    const t = await c.getTransaction(tx.hash, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
-    if (!t) return { ...tx, ok: false, error: "not found on Solana devnet" };
-    return { ...tx, ok: true, slot: t.slot, err: t.meta?.err ?? null };
-  } catch (e) {
-    return { ...tx, ok: false, error: (e as Error).message.slice(0, 200) };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const t = await c.getTransaction(tx.hash, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+      if (!t) return { ...tx, ok: false, error: "not found on Solana devnet" };
+      return { ...tx, ok: true, slot: t.slot, err: t.meta?.err ?? null };
+    } catch (e) {
+      const message = (e as Error).message;
+      if (attempt < 4 && /429|Too many requests/i.test(message)) {
+        await sleep(800 * (attempt + 1));
+        continue;
+      }
+      return { ...tx, ok: false, error: message.slice(0, 200) };
+    }
   }
+  return { ...tx, ok: false, error: "Solana RPC retries exhausted" };
 }
 
 async function checkNear(tx: VerifiedTx): Promise<Check> {
@@ -38,11 +48,24 @@ async function checkTidepool(tx: VerifiedTx): Promise<Check> {
   try {
     const res = await fetch(tx.url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
     if (!res.ok) return { ...tx, ok: false, error: `Tidepool status ${res.status}` };
-    const body = (await res.json().catch(() => null)) as { status?: string } | null;
-    return { ...tx, ok: true, error: body?.status ? undefined : undefined };
+    await res.json().catch(() => null);
+    return { ...tx, ok: true };
   } catch (e) {
     return { ...tx, ok: false, error: (e as Error).message.slice(0, 200) };
   }
+}
+
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  const queue = [...items];
+  const worker = async () => {
+    while (queue.length) {
+      const item = queue.shift()!;
+      out.push(await fn(item));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) || 1 }, () => worker()));
+  return out;
 }
 
 /** Re-checks recorded testnet transactions on chain. Does not send any new transaction. */
@@ -51,18 +74,23 @@ export const GET = route(async () => {
   const unique = new Map<string, VerifiedTx>();
   for (const t of ALL_VERIFIED) unique.set(`${t.chain}:${t.hash}`, t);
   const items = [...unique.values()];
-  const checks: Check[] = [];
-  const queue = [...items];
-  const worker = async () => {
-    while (queue.length) {
-      const t = queue.shift()!;
-      const r = t.chain === "solana-devnet" ? await checkSolana(c, t) : t.chain === "near-testnet" ? await checkNear(t) : await checkTidepool(t);
-      checks.push(r);
-      if (t.chain === "solana-devnet") await new Promise((ok) => setTimeout(ok, 250));
-      else await new Promise((ok) => setTimeout(ok, 80));
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
+  const solana = items.filter((t) => t.chain === "solana-devnet");
+  const other = items.filter((t) => t.chain !== "solana-devnet");
+
+  const otherChecks = pool(other, 3, async (t) => {
+    const r = t.chain === "near-testnet" ? await checkNear(t) : await checkTidepool(t);
+    await sleep(80);
+    return r;
+  });
+
+  // Public Solana devnet RPC rate-limits getTransaction; do these one at a time and retry 429s.
+  const solanaChecks: Check[] = [];
+  for (const t of solana) {
+    solanaChecks.push(await checkSolana(c, t));
+    await sleep(350);
+  }
+
+  const checks = [...(await otherChecks), ...solanaChecks];
   const failed = checks.filter((x) => !x.ok);
   return {
     ok: failed.length === 0,
