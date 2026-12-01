@@ -45,6 +45,7 @@ const state = shared("keeper", () => ({
   live: new Map<number, LiveView>(),
   accounts: new Map<string, VelocityAccount>(),
   reserve: null as number | null,
+  reserves: {} as Record<string, number | null>,
   running: false,
 }));
 
@@ -87,7 +88,10 @@ async function cycle() {
   if (!positions.length) return;
   const ids = [...new Set(positions.map((p) => p.market as MarketId))].filter((id) => marketById(id));
   const [signals, accounts, t] = await Promise.all([marketSignals(ids), readAccounts([...new Set(positions.map((p) => p.wallet))]), state.cycles % 4 === 1 || state.reserve === null ? treasury() : null]);
-  if (t) state.reserve = t.reserveUsdc;
+  if (t) {
+    state.reserve = t.reserveUsdc;
+    state.reserves = Object.fromEntries((t.sources ?? []).map((x) => [x.id, x.usdc]));
+  }
   for (const [k, v] of accounts) state.accounts.set(k, v);
 
   for (const p of positions) {
@@ -98,11 +102,12 @@ async function cycle() {
     const acct = accounts.get(p.wallet);
     const inputs = inputsFor(p, s, price, acct);
     const spent = store.spent24h(p.wallet);
+    const sourceReserve = state.reserves[guard.sourceChain];
     let d = decide(toPosition(p, s.mmr), { price, sigma: s.sigma, liquidity: s.liquidity, fundingPerDay: inputs.fundingPerDay }, guard, {
       spent24h: spent.spent,
       lastTopUpAt: spent.last,
       now: Date.now(),
-      reserve: state.reserve ?? 0,
+      reserve: sourceReserve ?? (guard.sourceChain === "near-testnet" ? state.reserve ?? 0 : 0),
       inFlight: spent.running || busy.now,
     });
     if (d.action === "top_up" && !inputs.delegateOk) d = { ...d, action: "blocked", amount: 0, reasons: [...d.reasons, acct?.exists ? "Kedge isn't this account's delegate, so it can't deposit. Set the delegate in Guard." : "This wallet has no Velocity account yet."] };
@@ -134,8 +139,8 @@ export async function topUp(p: PositionRow, d: Decision) {
     position_id: p.id,
     kind: "topup",
     action: r.ok ? "done" : "failed",
-    title: r.ok ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market}` : `Top-up on ${p.market} failed`,
-    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, steps: r.steps },
+    title: r.ok ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from ${r.sourceChain}` : `Top-up on ${p.market} failed`,
+    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, sourceChain: r.sourceChain, steps: r.steps },
   });
   return r;
 }

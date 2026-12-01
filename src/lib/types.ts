@@ -1,3 +1,4 @@
+import type { SourceChainId } from "@/lib/chains";
 /** Shapes the API returns (kept in one place so client code stays typed without importing server modules). */
 export type Side = "long" | "short";
 export type Guard = {
@@ -10,7 +11,7 @@ export type Guard = {
   maxTopUp: number;
   dailyCap: number;
   cooldownMin: number;
-  sourceChain: "near-testnet" | "base-sepolia";
+  sourceChain: SourceChainId;
   shadowPct: number;
 };
 export type TxRef = { label: string; url: string; hash: string };
@@ -86,9 +87,10 @@ export type Signals = {
 };
 export type MarketRow = { id: string; name: string; coingeckoId: string; multiplier: number; mint: string; velocityIndex?: number; phoenix: string; longTail: boolean; color: string; signals: Signals | null };
 export type Event = { id: number; wallet: string; position_id: number | null; at: number; kind: string; action: string; title: string; data: Record<string, unknown> };
+export type SourceReserve = { id: string; label: string; short: string; live: boolean; note: string; usdc: number | null; gas: number | null; address: string | null };
 export type Status = {
   keeper: { started: number; lastCycle: number; cycles: number; lastError: string | null; cycleMs: number; topUpInFlight: boolean };
-  treasury: { reserveUsdc: number | null; reserveAccount: string; keeper: string; keeperSol: number | null; keeperDusdt: number | null };
+  treasury: { reserveUsdc: number | null; reserveAccount: string; evmAddress: string | null; sources: SourceReserve[]; keeper: string; keeperSol: number | null; keeperDusdt: number | null };
   demoWallet: string;
   velocity: { programId: string; markets: { index: number; symbol: string; maintenanceRatio: number; initialRatio: number; oraclePrice: number; oracleSlot: number; currentSlot: number; oracleAgeHours: number }[]; staleOracleTx: string; refusedWithdrawTx: string };
   coingeckoCalls: number;

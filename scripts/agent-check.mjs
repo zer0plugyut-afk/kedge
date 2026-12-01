@@ -21,6 +21,7 @@ async function check(name, path, { method = "GET", body, test } = {}) {
 }
 console.log("Kedge agent check against", B);
 await check("health", "/api/health", { test: (j) => j?.coingecko?.ok && `sol=${j.coingecko.sol} keeper=${j.keeper?.cycles}` });
+await check("chains", "/api/chains", { test: (j) => Array.isArray(j?.live) && j.live.length >= 2 && `live=${j.live.join(",")}` });
 await check("coingecko", "/api/coingecko", { test: (j) => Array.isArray(j?.endpoints) && j.endpoints.length >= 7 && `endpoints=${j.endpoints.length} origin=${j.originCalls}` });
 await check("signals", "/api/coingecko/signals?market=FARTCOIN", { test: (j) => j?.signals?.price > 0 && `price=${j.signals.price}` });
 await check("ohlc", "/api/coingecko/ohlc?market=SOL&days=max", { test: (j) => (j?.candles?.length ?? 0) > 100 && `candles=${j.candles.length} from=${new Date((j.candles[0].time)*1000).toISOString().slice(0,10)}` });

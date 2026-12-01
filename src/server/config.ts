@@ -30,6 +30,7 @@ export const config = {
   nearReserve: { account: () => env("NEAR_RESERVE_ACCOUNT", "kedge-reserve.testnet"), key: () => env("NEAR_RESERVE_KEY") },
   evmReserveKey: () => optional("EVM_RESERVE_KEY"),
   baseSepoliaRpc: () => env("BASE_SEPOLIA_RPC_URL", "https://sepolia.base.org"),
+  /* Per-chain RPC overrides live in src/lib/chains.ts (BASE_SEPOLIA_RPC_URL, ARB_SEPOLIA_RPC_URL, …). */
   dataDir: env("DATA_DIR", "./data"),
   keeperEnabled: optional("KEEPER_DISABLED") !== "1",
 };

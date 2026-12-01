@@ -7,14 +7,17 @@ import { FlowFooter, useFlow, type Step } from "@/components/flow";
 import { Addr, Pill, SectionCard, TxLinks } from "@/components/kit";
 import { PageHead } from "@/components/page-head";
 import { DemoShadowControl } from "@/components/shadow-control";
+import { SourceChainPicker } from "@/components/source-chain-picker";
 import { Field, Modal, inputCls } from "@/components/ui/extra";
 import { Icon } from "@/components/ui/icons";
 import { Button, StatusNote, Switch } from "@/components/ui/ui";
+import { VelocityLink } from "@/components/venue-mark";
 import { useViewed } from "@/components/viewed";
 import { api, useAccount, useStatus } from "@/lib/api";
 import { nearAddr, solAddr, usd } from "@/lib/format";
 import { useKedgeWallet } from "@/lib/solana-client";
-import type { Account, Guard } from "@/lib/types";
+import { chainById, type SourceChainId } from "@/lib/chains";
+import type { Account, Guard, Status } from "@/lib/types";
 
 export default function GuardPage() {
   const { wallet, isDemo } = useViewed();
@@ -23,7 +26,7 @@ export default function GuardPage() {
   const a = acct.data;
   return (
     <>
-      <PageHead title="Guard" sub="Who can do what to your account, and the limits the keeper works within." />
+      <PageHead title="Guard" sub="Who can do what to your Velocity account, and the limits the keeper works within." />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <InfoCard icon="wallet" title="Wallet (owner)" body={wallet ? <Addr value={wallet} href={solAddr(wallet)} /> : "–"} note="Only this key can withdraw or trade." />
         <InfoCard icon="stack" title="Velocity account" body={a?.velocity.exists ? <Addr value={a.velocity.user} href={solAddr(a.velocity.user)} /> : "Not created"} note={a?.velocity.exists ? `${usd(a.velocity.collateral)} dUSDT collateral` : "Set up guard creates it"} />
@@ -33,7 +36,7 @@ export default function GuardPage() {
           body={a?.velocity.delegate ? <Addr value={a.velocity.delegate} href={solAddr(a.velocity.delegate)} /> : "None"}
           note={a?.delegateOk ? <Pill tone="up" icon="check">Kedge keeper · deposit-only</Pill> : a?.velocity.delegate ? <Pill tone="warn">Not Kedge's keeper</Pill> : <Pill tone="neutral">Kedge can't act</Pill>}
         />
-        <InfoCard icon="bridge" title="Source of top-ups" body={status.data ? <Addr value={status.data.treasury.reserveAccount} href={nearAddr(status.data.treasury.reserveAccount)} head={8} tail={8} /> : "–"} note={status.data ? `${usd(status.data.treasury.reserveUsdc)} test USDC on NEAR testnet` : "–"} />
+        <InfoCard icon="bridge" title="Source of top-ups" body={a ? (chainById(a.guard.sourceChain)?.label ?? a.guard.sourceChain) : "–"} note={<SourceNote a={a} status={status.data} />} />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <SectionCard title="Limits" icon="sliders" actions={a?.guard.saved ? <Pill tone="up">saved</Pill> : <Pill>defaults</Pill>}>
@@ -58,6 +61,20 @@ export default function GuardPage() {
         </div>
       </div>
     </>
+  );
+}
+
+function SourceNote({ a, status }: { a?: Account; status?: Status }) {
+  const t = status?.treasury;
+  const id = a?.guard.sourceChain;
+  const row = t?.sources?.find((s) => s.id === id);
+  if (!row) return t ? `${usd(t.reserveUsdc)} test USDC on NEAR testnet` : "–";
+  const href = row.address && id === "near-testnet" ? nearAddr(row.address) : undefined;
+  return (
+    <span>
+      {row.live ? `${usd(row.usdc)} test USDC` : "Not funded on this deployment"} on {row.label}
+      {row.address ? <> · <Addr value={row.address} href={href} head={6} tail={4} /></> : null}
+    </span>
   );
 }
 
@@ -90,12 +107,14 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState(a.guard.enabled);
   const [shadow, setShadow] = useState(String(a.guard.shadowPct));
+  const [sourceChain, setSourceChain] = useState<SourceChainId>(a.guard.sourceChain);
   useEffect(() => {
     setV(Object.fromEntries(FIELDS.map((f) => [f.k, String(Number(a.guard[f.k]) * (f.scale ?? 1))])));
     setEnabled(a.guard.enabled);
     setShadow(String(a.guard.shadowPct));
+    setSourceChain(a.guard.sourceChain);
   }, [a.guard]);
-  const guard = useMemo<Guard>(() => ({ ...a.guard, ...Object.fromEntries(FIELDS.map((f) => [f.k, Number(v[f.k]) / (f.scale ?? 1)])), enabled, shadowPct: Number(shadow) || 0 }), [a.guard, v, enabled, shadow]);
+  const guard = useMemo<Guard>(() => ({ ...a.guard, ...Object.fromEntries(FIELDS.map((f) => [f.k, Number(v[f.k]) / (f.scale ?? 1)])), enabled, shadowPct: Number(shadow) || 0, sourceChain }), [a.guard, v, enabled, shadow, sourceChain]);
   const steps = useMemo<Step<object>[]>(() => [{ label: "Sign the new limits (free message)", run: async () => { const { saved: _s, ...g } = guard as Guard & { saved?: boolean }; await signAction("save-guard", g, "/api/guard"); await qc.invalidateQueries({ queryKey: ["account"] }); } }], [guard, signAction, qc]);
   const flow = useFlow(steps, () => ({}));
   return (
@@ -119,7 +138,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
           <input className={inputCls} inputMode="decimal" value={shadow} onChange={(e) => setShadow(e.target.value)} />
         </Field>
       )}
-      <div className="rounded-2xl bg-well px-4 py-3 text-[12.5px] text-muted">Source chain: <b className="font-medium text-ink">NEAR testnet</b> (live). Base Sepolia is not wired yet.</div>
+      <SourceChainPicker value={sourceChain} onChange={setSourceChain} disabled={readOnly} />
       {readOnly ? <StatusNote tone="warn">These are the demo account's limits. Connect a wallet to set your own.</StatusNote> : (
         <>
           {flow.started && flow.view}

@@ -1,10 +1,12 @@
 import { PROOFS } from "./proofs";
 
-export type VerifiedTx = { id: string; chain: "solana-devnet" | "near-testnet" | "tidepool"; label: string; hash: string; url: string };
+export type VerifiedChain = "solana-devnet" | "near-testnet" | "tidepool" | "base-sepolia" | "arb-sepolia" | "eth-sepolia";
+export type VerifiedTx = { id: string; chain: VerifiedChain; label: string; hash: string; url: string };
 
 const sol = (sig: string): VerifiedTx => ({ id: sig.slice(0, 8), chain: "solana-devnet", label: "", hash: sig, url: `https://explorer.solana.com/tx/${sig}?cluster=devnet` });
 const near = (hash: string): VerifiedTx => ({ id: hash.slice(0, 8), chain: "near-testnet", label: "", hash, url: `https://testnet.nearblocks.io/txns/${hash}` });
 const tide = (addr: string): VerifiedTx => ({ id: addr.slice(0, 8), chain: "tidepool", label: "Tidepool swap", hash: addr, url: `https://www.usetidepool.tech/v0/status?depositAddress=${addr}` });
+const evm = (chain: "base-sepolia" | "arb-sepolia" | "eth-sepolia", hash: string, url: string): VerifiedTx => ({ id: hash.slice(2, 10), chain, label: "", hash, url });
 
 export type VerifiedTopUp = { amount: number; hops: VerifiedTx[] };
 
@@ -40,6 +42,32 @@ export const FARTCOIN_REPLAY_TOPUPS: VerifiedTopUp[] = [
   ] },
 ];
 
+
+/** Real multi-chain top-ups, 1 Dec 2026 ~18:45 Africa/Accra (UTC), demo account 36NRe6k…, reserve 0x38A9D3dB…. */
+export const MULTICHAIN_TOPUPS: (VerifiedTopUp & { sourceChain: "base-sepolia" | "arb-sepolia" | "eth-sepolia" })[] = [
+  { amount: 3, sourceChain: "base-sepolia", hops: [
+    { ...tide("0x1c04bE4eF4FB17d5287Fe6Ed80048E1787acd1b6") },
+    { ...evm("base-sepolia", "0x3969e55cb0855af79fe97b31349774c4bb4ba679e7035585a52aa7758e718a2b", "https://sepolia.basescan.org/tx/0x3969e55cb0855af79fe97b31349774c4bb4ba679e7035585a52aa7758e718a2b"), label: "Base Sepolia USDC transfer" },
+    { ...near("8Y919jR4LXwrAzqir3dWqkPwjNvzoGVNhLVRK9qDP2e8"), label: "Intent settled" },
+    { ...sol("JZsfo7V5188ApoMYMuX1BiE4HFYNKwv91aXtvJX75UQFPvAWbZpHqid14PFrUFHwnuverPfn22kNMgTPUa3uo9c"), label: "Solana payout" },
+    { ...sol("5QdvDrtZS4VpScabPneSfFt6zP7CvhNfM4K96ZwH8KQ1FbsGdytKYZphPHmHj2HnB9bdNPaXuxtUUvMP91qVsCgJ"), label: "Velocity deposit" },
+  ] },
+  { amount: 3, sourceChain: "eth-sepolia", hops: [
+    { ...tide("0x9008Ba5a11dFcD653597895175B909326ed9755d") },
+    { ...evm("eth-sepolia", "0xe797ef3d63027f6b5f3d6c8b194a16610c448859bc7b5069f23fc3262cde5450", "https://sepolia.etherscan.io/tx/0xe797ef3d63027f6b5f3d6c8b194a16610c448859bc7b5069f23fc3262cde5450"), label: "Ethereum Sepolia USDC transfer" },
+    { ...near("D5JWCN7ACx8WdZECS8FRkXmWSjpmZ56KJaYA2h3mjeJ4"), label: "Intent settled" },
+    { ...sol("XfTseuYuusSmmz4KoBcQE23JK2vKSW89f9mMZPogVdkGfXNiWt4RzAG8ZJ1pUanhZA2Xi4G1gKvgdNXRcSydvch"), label: "Solana payout" },
+    { ...sol("46kduEaECHDjmJUkVJDhUEEZYYBmviZEuf723QhbV9T46TFnrufppUwpjynZP4uVdHESmpTgXGexsEJ7tgbHwGTK"), label: "Velocity deposit" },
+  ] },
+  { amount: 0.8, sourceChain: "arb-sepolia", hops: [
+    { ...tide("0x12c1fFEA26AEde3799183b9D9d1b5a1A1b7f6B41") },
+    { ...evm("arb-sepolia", "0x1afd83d38ab29ee095228421c25bae2cd0fd06812a0276fa820265b66de43157", "https://sepolia.arbiscan.io/tx/0x1afd83d38ab29ee095228421c25bae2cd0fd06812a0276fa820265b66de43157"), label: "Arbitrum Sepolia USDC transfer" },
+    { ...near("8ynftVREQk1RSwGg75VpNyEHBSum7UHKWhiTr26HK7SK"), label: "Intent settled" },
+    { ...sol("mYTxThhsMkxTCCmTCWtQzE8kn7jBnASjisVvqruD9fLUwdS15MvgVnCMoiT2kLpTHLNYPLpvKn6J8VdNBTBB5EP"), label: "Solana payout" },
+    { ...sol("37L3Kr15WgKgXPBnFC9yETUeLypcADkZmVLMd2Hti8ooPeZfgsVSiQjFpKwaodHpSVepMid5xTsm14CghA3McnVf"), label: "Velocity deposit" },
+  ] },
+];
+
 /** Earlier live top-ups and program proofs the Docs page also links. */
 export const PROOF_TXS: VerifiedTx[] = [
   { ...sol(PROOFS.delegateDeposit), label: "Keeper deposits as delegate (earlier 3 USDC top-up)" },
@@ -53,4 +81,5 @@ export const PROOF_TXS: VerifiedTx[] = [
 export const ALL_VERIFIED: VerifiedTx[] = [
   ...PROOF_TXS,
   ...FARTCOIN_REPLAY_TOPUPS.flatMap((t) => t.hops),
+  ...MULTICHAIN_TOPUPS.flatMap((t) => t.hops),
 ];

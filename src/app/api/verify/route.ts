@@ -1,5 +1,5 @@
 import { Connection } from "@solana/web3.js";
-import { ALL_VERIFIED, FARTCOIN_REPLAY_TOPUPS, PROOF_TXS, type VerifiedTx } from "@/lib/verified";
+import { ALL_VERIFIED, FARTCOIN_REPLAY_TOPUPS, MULTICHAIN_TOPUPS, PROOF_TXS, type VerifiedTx } from "@/lib/verified";
 import { route } from "@/server/auth";
 import { config } from "@/server/config";
 
@@ -55,6 +55,32 @@ async function checkTidepool(tx: VerifiedTx): Promise<Check> {
   }
 }
 
+const EVM_RPC: Record<string, string> = {
+  "base-sepolia": process.env.BASE_SEPOLIA_RPC_URL?.trim() || "https://base-sepolia-rpc.publicnode.com",
+  "arb-sepolia": process.env.ARB_SEPOLIA_RPC_URL?.trim() || "https://sepolia-rollup.arbitrum.io/rpc",
+  "eth-sepolia": process.env.ETH_SEPOLIA_RPC_URL?.trim() || "https://ethereum-sepolia-rpc.publicnode.com",
+};
+
+async function checkEvm(tx: VerifiedTx): Promise<Check> {
+  const rpc = EVM_RPC[tx.chain];
+  if (!rpc) return { ...tx, ok: false, error: `no rpc for ${tx.chain}` };
+  try {
+    const res = await fetch(rpc, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "kedge-verify/1.0" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [tx.hash] }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const body = (await res.json()) as { result?: { status?: string; blockNumber?: string }; error?: { message?: string } };
+    if (body.error) return { ...tx, ok: false, error: body.error.message ?? "rpc error" };
+    if (!body.result) return { ...tx, ok: false, error: `not found on ${tx.chain}` };
+    if (body.result.status && body.result.status !== "0x1") return { ...tx, ok: false, error: `receipt status ${body.result.status}` };
+    return { ...tx, ok: true };
+  } catch (e) {
+    return { ...tx, ok: false, error: (e as Error).message.slice(0, 200) };
+  }
+}
+
 async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = [];
   const queue = [...items];
@@ -78,7 +104,7 @@ export const GET = route(async () => {
   const other = items.filter((t) => t.chain !== "solana-devnet");
 
   const otherChecks = pool(other, 3, async (t) => {
-    const r = t.chain === "near-testnet" ? await checkNear(t) : await checkTidepool(t);
+    const r = t.chain === "near-testnet" ? await checkNear(t) : t.chain === "tidepool" ? await checkTidepool(t) : await checkEvm(t);
     await sleep(80);
     return r;
   });
@@ -99,6 +125,7 @@ export const GET = route(async () => {
     failed: failed.length,
     proofs: checks.filter((c) => PROOF_TXS.some((p) => p.hash === c.hash)),
     replayTopUps: FARTCOIN_REPLAY_TOPUPS.map((t) => ({ amount: t.amount, hops: t.hops.map((h) => checks.find((c) => c.hash === h.hash) ?? h) })),
+    evmTopUps: MULTICHAIN_TOPUPS.map((t) => ({ amount: t.amount, sourceChain: t.sourceChain, hops: t.hops.map((h) => checks.find((c) => c.hash === h.hash) ?? h) })),
     note: "These are historical testnet transactions, re-read from chain. This endpoint never broadcasts a transaction.",
   };
 });

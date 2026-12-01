@@ -1,3 +1,4 @@
+import type { SourceChainId } from "@/lib/chains";
 /**
  * Kedge's risk engine. Pure functions only: no network, no clock, no state, so every number on screen can be
  * re-derived from its inputs (they are stored with each decision).
@@ -120,7 +121,7 @@ export type Guard = {
   maxTopUp: number;
   dailyCap: number;
   cooldownMin: number;
-  sourceChain: "near-testnet" | "base-sepolia";
+  sourceChain: SourceChainId;
   /** Shadow price: shift the CoinGecko price by this percent before deciding (0 = off). Clearly labelled in the UI. */
   shadowPct: number;
 };

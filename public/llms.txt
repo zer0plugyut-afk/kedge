@@ -1,6 +1,6 @@
 # Kedge
 
-> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
+> Liquidation guard for long-tail perps on Velocity (a Solana perp DEX, forked from Drift). Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet, Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. It does not matter where the funds sit. Phoenix (https://docs.phoenix.trade) is watched read-only (mainnet only). Testnet only. Data provided by CoinGecko API.
 
 Live: https://kedge-production.up.railway.app
 Docs: https://kedge-production.up.railway.app/app/docs
@@ -8,7 +8,7 @@ CoinGecko endpoint map: https://kedge-production.up.railway.app/app/data
 Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
 
 ## What's real vs simulated
-- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, every top-up hop (NEAR tx, Tidepool settlement, Solana payout, Velocity deposit).
+- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, every top-up hop (origin-chain tx on NEAR or an EVM testnet, Tidepool settlement, Solana payout, Velocity deposit).
 - Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
 - Simulated on request, always labelled: shadow price, crash-replay prices.
 - POST /api/demo/run is demo output: a narrated historical crash plus real receipts from a past live replay. It does not execute a new top-up (executedLive: false).
@@ -18,6 +18,7 @@ Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.m
 No auth for reads. Base: https://kedge-production.up.railway.app
 
     curl -s https://kedge-production.up.railway.app/api/health
+    curl -s https://kedge-production.up.railway.app/api/chains
     curl -s https://kedge-production.up.railway.app/api/coingecko
     curl -s https://kedge-production.up.railway.app/api/coingecko/signals?market=FARTCOIN
     curl -s "https://kedge-production.up.railway.app/api/coingecko/ohlc?market=SOL&days=max"
@@ -41,7 +42,8 @@ Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… n
 Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached server-side. WebSocket is not used.
 
 ## Other read APIs
-- GET /api/status — keeper, reserve, Velocity oracle age, recent top-ups
+- GET /api/status — keeper, reserves (per source chain), Velocity oracle age, recent top-ups
+- GET /api/chains — Tidepool source chains, which are live, balances, and honest reasons for the rest
 - GET /api/markets — per-market signals (same payload as /api/coingecko/signals)
 - GET /api/candles?market=FARTCOIN&range=24h|30d|1y|max
 - GET /api/account/{wallet} — collateral, delegate, positions, live decision

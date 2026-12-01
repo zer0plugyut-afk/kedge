@@ -11,6 +11,7 @@ Base URL: `https://kedge-production.up.railway.app` (or `http://localhost:3000` 
 ```bash
 H=https://kedge-production.up.railway.app
 curl -s $H/api/health | jq '{ok, keeper: .keeper.cycles, coingecko: .coingecko}'
+curl -s $H/api/chains | jq '{live, evmReserve, chains: [.chains[] | {id, live, usdc, note}]}'
 curl -s $H/api/coingecko | jq '{attribution, originCalls, cacheHits, endpoints: [.endpoints[].path]}'
 ```
 
@@ -67,3 +68,8 @@ KEDGE_URL=$H node scripts/agent-check.mjs
 - Secrets come from the environment only (`.env.example`). Never log, return or commit them.
 - CoinGecko: Pro base, header `x-cg-pro-api-key`, cache in `src/server/coingecko.ts`. Adding an endpoint that the product does not use is not wanted.
 - Times in the UI are the viewer's local zone. Long addresses are truncated with an ellipsis and a copy button.
+
+- Trading and top-ups are on [Velocity](https://docs.velocity.exchange) devnet (a Solana perp DEX, forked from Drift). [Phoenix](https://docs.phoenix.trade) is read-only. Do not imply mainnet fills.
+- Source chains live in `src/lib/chains.ts`. Only `live: true` chains can be saved as a guard's `sourceChain`. Be honest in the UI about any chain that is not funded.
+- If a wallet already has a Velocity account, setup skips creation and only asks for the deposit-only delegate and limits. The walkthrough (`kedge:onboarding` in localStorage) explains both paths; it is skippable and re-openable from the help button.
+- Official CoinGecko / Velocity / Phoenix marks live in `public/brand/` (see SOURCE.txt). Do not recolor them.

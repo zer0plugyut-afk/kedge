@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, useAccount } from "@/lib/api";
 import { DEFAULT_GUARD } from "@/lib/risk/engine";
 import { useKedgeWallet } from "@/lib/solana-client";
@@ -10,8 +10,11 @@ import { FlowFooter, useFlow, type Step } from "../flow";
 import { TxLinks } from "../kit";
 import { AmountWell, Field, Modal, Stepper, inputCls } from "../ui/extra";
 import { Icon } from "../ui/icons";
+import { SourceChainPicker } from "../source-chain-picker";
 import { StatusNote } from "../ui/ui";
+import { VelocityLink } from "../venue-mark";
 import { WalletChip } from "../wallet";
+import { DEFAULT_SOURCE_CHAIN, type SourceChainId } from "@/lib/chains";
 
 type Ctx = { wallet: string; account?: Account };
 
@@ -25,6 +28,10 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
   const [page, setPage] = useState(0);
   const [deposit, setDeposit] = useState("500");
   const [g, setG] = useState({ triggerHealth: "30", maxTopUp: "25", dailyCap: "100" });
+  const [sourceChain, setSourceChain] = useState<SourceChainId>(DEFAULT_SOURCE_CHAIN);
+  useEffect(() => {
+    if (acct.data?.guard.sourceChain) setSourceChain(acct.data.guard.sourceChain);
+  }, [acct.data?.guard.sourceChain]);
   const close = (o: boolean) => {
     onOpenChange(o);
     if (!o) setTimeout(() => setPage(0), 200);
@@ -41,9 +48,9 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
           <Stepper steps={["Limits", "Run"]} at={page} onPick={(i) => i < page && setPage(i)} />
           <div className="mt-5">
             {page === 0 ? (
-              <Limits deposit={deposit} setDeposit={setDeposit} g={g} setG={setG} account={acct.data} onNext={() => setPage(1)} />
+              <Limits deposit={deposit} setDeposit={setDeposit} g={g} setG={setG} sourceChain={sourceChain} setSourceChain={setSourceChain} account={acct.data} onNext={() => setPage(1)} />
             ) : (
-              <Run wallet={wallet} account={acct.data} deposit={Number(deposit)} guard={{ ...DEFAULT_GUARD, triggerHealth: Number(g.triggerHealth), maxTopUp: Number(g.maxTopUp), dailyCap: Number(g.dailyCap) }} onClose={() => close(false)} />
+              <Run wallet={wallet} account={acct.data} deposit={Number(deposit)} guard={{ ...DEFAULT_GUARD, triggerHealth: Number(g.triggerHealth), maxTopUp: Number(g.maxTopUp), dailyCap: Number(g.dailyCap), sourceChain }} onClose={() => close(false)} />
             )}
           </div>
         </>
@@ -52,7 +59,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
   );
 }
 
-function Limits({ deposit, setDeposit, g, setG, account, onNext }: { deposit: string; setDeposit: (v: string) => void; g: { triggerHealth: string; maxTopUp: string; dailyCap: string }; setG: (v: { triggerHealth: string; maxTopUp: string; dailyCap: string }) => void; account?: Account; onNext: () => void }) {
+function Limits({ deposit, setDeposit, g, setG, sourceChain, setSourceChain, account, onNext }: { deposit: string; setDeposit: (v: string) => void; g: { triggerHealth: string; maxTopUp: string; dailyCap: string }; setG: (v: { triggerHealth: string; maxTopUp: string; dailyCap: string }) => void; sourceChain: SourceChainId; setSourceChain: (v: SourceChainId) => void; account?: Account; onNext: () => void }) {
   const exists = !!account?.velocity.exists;
   const d = Number(deposit);
   const t = Number(g.triggerHealth), m = Number(g.maxTopUp), c = Number(g.dailyCap);
@@ -60,9 +67,9 @@ function Limits({ deposit, setDeposit, g, setG, account, onNext }: { deposit: st
   return (
     <div className="space-y-4">
       {exists ? (
-        <StatusNote tone="ok">Your Velocity account exists ({account!.velocity.collateral.toFixed(2)} dUSDT). Kedge only needs the delegate and your limits.</StatusNote>
+        <StatusNote tone="ok">This wallet already has a <VelocityLink>Velocity</VelocityLink> devnet account ({account!.velocity.collateral.toFixed(2)} dUSDT). Kedge will not create a new one — only the deposit-only delegate (if needed) and your limits.</StatusNote>
       ) : (
-        <AmountWell label="Deposit into Velocity" value={deposit} onChange={setDeposit} suffix={<span className="pr-2 text-[14px] text-muted">dUSDT</span>} hint="Minted free from Velocity's devnet faucet inside the same transaction." />
+        <AmountWell label="Deposit into Velocity" value={deposit} onChange={setDeposit} suffix={<span className="pr-2 text-[14px] text-muted">dUSDT</span>} hint="Creates a Velocity devnet perp account owned by your wallet and mints this dUSDT from Velocity's faucet in the same transaction." />
       )}
       <div className="grid grid-cols-3 gap-2">
         <Field label="Trigger health">
@@ -75,9 +82,10 @@ function Limits({ deposit, setDeposit, g, setG, account, onNext }: { deposit: st
           <input className={inputCls} inputMode="decimal" value={g.dailyCap} onChange={(e) => setG({ ...g, dailyCap: e.target.value })} />
         </Field>
       </div>
+      <SourceChainPicker value={sourceChain} onChange={setSourceChain} />
       <ul className="space-y-1.5 rounded-2xl bg-well px-4 py-3 text-[12.5px] leading-[18px] text-muted">
-        <li className="flex gap-2"><Icon name="lock" size={14} className="mt-0.5 text-ink/60" />Kedge becomes a delegate that can deposit into your account. The Velocity program refuses its withdrawals.</li>
-        <li className="flex gap-2"><Icon name="bridge" size={14} className="mt-0.5 text-ink/60" />Top-ups come from USDC on NEAR testnet through Tidepool, at most {m || "–"} each and {c || "–"} a day.</li>
+        <li className="flex gap-2"><Icon name="lock" size={14} className="mt-0.5 text-ink/60" />Kedge becomes a delegate that can deposit into your <VelocityLink>Velocity</VelocityLink> account. The program refuses its withdrawals.</li>
+        <li className="flex gap-2"><Icon name="bridge" size={14} className="mt-0.5 text-ink/60" />Top-ups come from test USDC on your chosen source chain through Tidepool, at most {m || "–"} each and {c || "–"} a day. It does not matter where the funds sit.</li>
         <li className="flex gap-2"><Icon name="x-circle" size={14} className="mt-0.5 text-ink/60" />Revoke any time on the Guard page; one signature removes the delegate.</li>
       </ul>
       <button type="button" disabled={bad} onClick={onNext} className="btn-ink inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">
@@ -105,7 +113,7 @@ function Run({ wallet, account, deposit, guard, onClose }: { wallet: string; acc
       });
     if (!exists)
       out.push({
-        label: `Create Velocity account, deposit ${deposit} dUSDT, add Kedge as delegate`,
+        label: `Create your Velocity account, deposit ${deposit} dUSDT, add Kedge as delegate`,
         hint: "One transaction in your wallet",
         run: async () => {
           const r = await signAndSend("setup", () => api("/api/tx/setup", { body: { wallet, deposit } }));

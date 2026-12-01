@@ -1,5 +1,6 @@
 "use client";
 
+import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useAccount, useMarkets } from "@/lib/api";
@@ -67,7 +68,8 @@ function MarketPicker({ markets, onPick }: { markets: MarketRow[]; onPick: (id: 
         <h3 className="mb-2 flex items-center gap-1.5 text-[13px] text-muted"><Icon name="stack" size={13} /> Majors, Velocity devnet margin</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{majors.map((m) => <Tile key={m.id} m={m} />)}</div>
       </section>
-      <p className="text-[12px] leading-4 text-muted">Paper positions at the live CoinGecko price, margined by your real Velocity dUSDT. Prices: Data by CoinGecko API.</p>
+      <p className="text-[12px] leading-4 text-muted">Paper positions at the live CoinGecko price, margined by your real Velocity dUSDT.</p>
+      <CoinGeckoMark className="mt-2" />
     </div>
   );
 }

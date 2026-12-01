@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useAccount, useStatus } from "@/lib/api";
 import { ago } from "@/lib/format";
+import { CoinGeckoMark } from "./coingecko-mark";
 import { Brand } from "./brand";
 import { useTick } from "./kit";
 import { OpenPositionModal } from "./modals/open-position";
@@ -13,6 +14,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { Icon, type IconName } from "./ui/icons";
 import { Button, Segmented } from "./ui/ui";
 import { useViewed } from "./viewed";
+import { requestWalkthrough, WalkthroughRoot } from "./onboarding";
 import { WalletChip } from "./wallet";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
@@ -75,6 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       <SetupGuardModal open={modal === "setup"} onOpenChange={(o) => setModal(o ? "setup" : null)} />
       <OpenPositionModal open={modal === "open"} onOpenChange={(o) => setModal(o ? "open" : null)} />
+      <WalkthroughRoot onAction={setModal} />
     </ModalCtx.Provider>
   );
 }
@@ -121,12 +124,8 @@ function KeeperCard() {
         <span className="text-ink/80">Keeper {fresh ? "running" : "starting"}</span>
         <span className="ml-auto text-[12px] text-muted">{k?.lastCycle ? ago(k.lastCycle) : "–"}</span>
       </div>
-      <div className="mt-1.5 text-[11.5px] leading-4 text-muted">
-        Checks every {k ? k.cycleMs / 1000 : 15}s · Data by{" "}
-        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline decoration-ink/20 underline-offset-2 hover:text-ink">
-          CoinGecko API
-        </a>
-      </div>
+      <div className="mt-1.5 text-[11.5px] leading-4 text-muted">Checks every {k ? k.cycleMs / 1000 : 15}s</div>
+      <CoinGeckoMark className="mt-1.5 text-[11px]" />
     </div>
   );
 }
@@ -140,7 +139,7 @@ function TopBar() {
       <div className="flex min-w-0 items-center gap-2">
         <span className="hidden items-center gap-1.5 rounded-full bg-well px-3 py-1.5 text-[13px] text-ink/70 md:inline-flex">
           <span className="h-1.5 w-1.5 rounded-full bg-[#9b87f5]" />
-          Solana devnet
+          Velocity · Solana devnet
         </span>
         <Link href="/app/docs" className="hidden h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[14px] text-ink/75 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink sm:inline-flex">
           <Icon name="docs" size={17} />
@@ -149,6 +148,15 @@ function TopBar() {
         <Link href="/app/faucet" aria-label="Faucet: get test tokens" title="Faucet: test tokens" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink">
           <Icon name="faucet" size={18} />
         </Link>
+        <button
+          type="button"
+          onClick={() => requestWalkthrough()}
+          aria-label="How Kedge works"
+          title="How Kedge works"
+          className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-surface text-ink/70 shadow-[0_2px_2px_rgba(0,0,0,0.04)] ring-1 ring-inset ring-ink/[0.06] hover:text-ink"
+        >
+          <Icon name="docs" size={18} />
+        </button>
         <ThemeToggle />
         <WalletChip compact />
       </div>

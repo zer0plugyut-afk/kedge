@@ -7,6 +7,8 @@ import { PageHead } from "@/components/page-head";
 import { inputCls } from "@/components/ui/extra";
 import { Icon } from "@/components/ui/icons";
 import { Button, Empty, StatusNote } from "@/components/ui/ui";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
+import { PhoenixLink, PhoenixMark, VelocityLink } from "@/components/venue-mark";
 import { api } from "@/lib/api";
 import { compactUsd, pct, price, usd } from "@/lib/format";
 
@@ -23,8 +25,14 @@ export default function PhoenixPage() {
     <>
       <PageHead
         title="Phoenix watch"
-        sub="Phoenix perps run on mainnet only, so Kedge watches them read-only: any trader's live margin from Phoenix's public API, each market priced by CoinGecko through the coinGeckoId Phoenix publishes for it. No keys, no signing, nothing moves."
+        sub="Phoenix is a Solana perp DEX by Ellipsis Labs. It runs on mainnet only, so Kedge watches it read-only: any trader's live margin from Phoenix's public API, each market priced by CoinGecko. No keys, no signing, nothing moves. Trading and top-ups in Kedge run on Velocity devnet, not Phoenix."
       />
+      <div className="mb-5 flex flex-wrap items-center gap-4">
+        <PhoenixMark />
+        <a href="https://www.phoenix.trade" target="_blank" rel="noopener noreferrer" className="text-[13px] underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>
+        <span className="text-[13px] text-muted">Read-only. For trading and top-ups see <VelocityLink /> on devnet.</span>
+        <CoinGeckoMark />
+      </div>
       <form
         className="panel flex flex-col gap-2 rounded-[20px] p-3 sm:flex-row"
         onSubmit={(e) => {

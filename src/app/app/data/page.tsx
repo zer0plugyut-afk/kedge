@@ -5,6 +5,8 @@ import Link from "next/link";
 import { PageHead } from "@/components/page-head";
 import { Pill, SectionCard, Stat } from "@/components/kit";
 import { api } from "@/lib/api";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
+import { PhoenixLink } from "@/components/venue-mark";
 import { ago, compactUsd, num, pct, price } from "@/lib/format";
 
 type StatRow = { family: string; originCalls: number; cacheHits: number; lastAt: number; lastMs: number; lastOk: boolean; lastStatus: number; lastPath: string; ttlMs: number };
@@ -19,11 +21,11 @@ export default function CoinGeckoDataPage() {
     <>
       <PageHead
         title="Powered by CoinGecko"
-        sub="Every decision the keeper makes is driven by CoinGecko data: price, volatility, Orca / Meteora / Raydium pools and trades, OHLC history, and Phoenix funding. This page is the live map of which endpoint feeds which number. The browser never calls CoinGecko; the server uses the Pro API with an Analyst key."
+        sub="Every decision the keeper makes is driven by CoinGecko data: price, volatility, Orca / Meteora / Raydium pools and trades, OHLC history, and Phoenix funding (Phoenix is a Solana perp DEX; Kedge watches it read-only). This page is the live map of which endpoint feeds which number. The browser never calls CoinGecko; the server uses the Pro API with an Analyst key."
       />
-      <p className="mb-5 text-[13px] text-muted">
-        {d?.attribution ?? "Data by CoinGecko API"}. <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">coingecko.com/en/api</a>
-        {" · "}
+      <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted">
+        <CoinGeckoMark text="Powered by CoinGecko API" />
+        <span>· funding from <PhoenixLink /></span>
         <Link href="/llms.txt" className="underline">llms.txt</Link>
       </p>
       <div className="mb-5 grid grid-cols-2 gap-2.5 md:grid-cols-4">

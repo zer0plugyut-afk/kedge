@@ -8,6 +8,8 @@ import { TxLinks } from "@/components/kit";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { Button } from "@/components/ui/ui";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
+import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/components/venue-mark";
 import { useMarkets, useStatus } from "@/lib/api";
 import { ago, compactUsd, num, pct, price } from "@/lib/format";
 import { PROOFS } from "@/lib/proofs";
@@ -44,13 +46,13 @@ export default function Landing() {
         <section className="grid items-center gap-10 pt-14 pb-12 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
           <div className="rise-in">
             <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-[12.5px] text-ink/70 ring-1 ring-inset ring-ink/[0.08]">
-              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-up" /> Live on Solana devnet · NEAR testnet
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-up" /> Live on Velocity devnet · testnet top-ups from multiple chains
             </span>
             <h1 className="mt-5 text-[44px] leading-[46px] tracking-[-0.055em] sm:text-[58px] sm:leading-[58px]">
               Long-tail perps liquidate in minutes. <span className="text-ink/40">Kedge gets margin there first.</span>
             </h1>
             <p className="mt-5 max-w-[52ch] text-[16.5px] leading-[25px] text-ink/65">
-              A liquidation guard for memecoin and new-listing perps. It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents.
+              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. It does not matter where your funds sit — NEAR, Base, Arbitrum or Ethereum testnets. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Button href="/app" variant="primary" size="lg" icon="play">See the live demo</Button>
@@ -74,7 +76,7 @@ export default function Landing() {
         <section className="grid grid-cols-2 gap-2.5 md:grid-cols-5" aria-label="Live status">
           <Strip icon="robot" label="Keeper" value={s ? `cycle ${s.keeper.cycles}` : "…"} sub={s ? `last ${ago(s.keeper.lastCycle)}` : ""} live />
           <Strip icon="pulse" label="Markets watched" value={markets.data ? String(markets.data.length) : "…"} sub="3 majors + long tail" />
-          <Strip icon="bridge" label="Top-up reserve" value={s ? `${num(s.treasury.reserveUsdc, 0)} USDC` : "…"} sub="NEAR testnet" />
+          <Strip icon="bridge" label="Top-up reserve" value={s ? `${num(s.treasury.reserveUsdc, 0)} USDC` : "…"} sub="NEAR + EVM testnets" />
           <Strip icon="bolt" label="Recent top-ups" value={s ? String(s.recentTopUps.filter((t) => t.status === "done").length) : "…"} sub="with receipts" />
           <Strip icon="live" label="CoinGecko calls" value={s ? num(s.coingeckoCalls, 0) : "…"} sub="since boot, cached" />
         </section>
@@ -84,7 +86,7 @@ export default function Landing() {
           <div className="grid gap-3 md:grid-cols-3">
             <Card icon="trend-down" title="10–30% in an hour" body="Memecoin perps routinely drop that far in a single candle. At 5× a 20% move is the whole margin." />
             <Card icon="faucet" title="Thin pools move first" body="Long-tail prices come from a few Orca, Meteora and Raydium pools. A single sell can gap the oracle past your stop." />
-            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC is on NEAR or Base. Bridging by hand takes longer than the liquidation." />
+            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC might sit on NEAR, Base, Arbitrum or Ethereum. Bridging by hand takes longer than the liquidation. Kedge moves it for you." />
           </div>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <Fact big="14 → 5" text="Liquidations of a FARTCOIN 5× long over the last 60 days, opened every 12 hours: without a guard, then with Kedge's rules. Hourly CoinGecko history." href="/app/backtest" cta="Run the backtest" />
@@ -98,8 +100,8 @@ export default function Landing() {
             {([
               { icon: "pulse" as const, title: "CoinGecko signals", body: "Price, 5-minute volatility, pool depth on Orca / Meteora / Raydium, and Phoenix funding, read once per market and shared." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
-              { icon: "bridge" as const, title: "NEAR Intents top-up", body: <>Built for NEAR Intents. On testnet the swap runs on <TidepoolLink />, a free testnet version of the protocol: USDC on NEAR → dUSDT on Solana, in about a minute.</> },
-              { icon: "shield" as const, title: "Margin lands", body: "The keeper deposits it into your Velocity account as delegate. Health goes back to your target." },
+              { icon: "bridge" as const, title: "Cross-chain top-up", body: <>It does not matter where your funds sit. Built for NEAR Intents; on testnet the swap runs on <TidepoolLink />: test USDC on NEAR, Base, Arbitrum or Ethereum → Velocity dUSDT on Solana, in about a minute.</> },
+              { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
             ]).map(({ icon, title, body }, i) => (
               <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">
                 <div className="flex items-center justify-between">
@@ -132,7 +134,7 @@ export default function Landing() {
         </Block>
 
         {/* Live */}
-        <Block id="live" kicker="Live data" title="What the keeper sees right now." aside={<span className="text-[12.5px] text-muted">Data by <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · <a className="underline" href="/app/data">See which endpoints feed each decision</a></span>}>
+        <Block id="live" kicker="Live data" title="What the keeper sees right now." aside={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted"><CoinGeckoMark /> · <a className="underline" href="/app/data">See which endpoints feed each decision</a></span>}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(markets.data ?? Array.from({ length: 8 }, () => null)).map((m, i) => (m ? <MarketCard key={m.id} m={m} /> : <div key={i} className="panel h-[188px] animate-pulse rounded-[22px]" />))}
           </div>
@@ -174,7 +176,9 @@ export default function Landing() {
         <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-5 py-8 text-[13px] text-muted md:flex-row md:items-center md:justify-between">
           <Brand size={22} text="text-[17px]" />
           <div className="flex flex-wrap gap-x-5 gap-y-1">
-            <span>Data by <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a></span>
+            <CoinGeckoMark />
+            <VelocityMark />
+            <PhoenixMark />
             <span>NEAR Intents on testnet via <TidepoolLink className="text-inherit" /></span>
             <a className="hover:text-ink" href="/llms.txt">llms.txt</a>
             <span>Testnet only. Not financial advice.</span>

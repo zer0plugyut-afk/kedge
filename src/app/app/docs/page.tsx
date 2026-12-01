@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { FlowDiagram, NumberedSteps } from "@/components/diagram";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { Icon, type IconName } from "@/components/ui/icons";
+import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/components/venue-mark";
 import { PROOFS, VELOCITY_PROGRAM, DEMO_VELOCITY_USER } from "@/lib/proofs";
 
-export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: delegate access, capped allowance, how the keeper decides, the NEAR Intents top-up (Tidepool on testnet), receipts, revoking, and what's simulated." };
+export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: Velocity and Phoenix, your account, delegate access, multi-chain top-ups, how the keeper decides, receipts, and what's simulated." };
 
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "overview", title: "How it works", icon: "anchor" },
+  { id: "venues", title: "Supported venues", icon: "live" },
+  { id: "account", title: "Your Velocity account", icon: "wallet" },
   { id: "delegate", title: "Delegate access", icon: "key" },
   { id: "allowance", title: "Source-chain allowance", icon: "lock" },
   { id: "decide", title: "How the keeper decides", icon: "robot" },
@@ -36,8 +40,9 @@ export default function Docs() {
         <header>
           <h1 className="text-[34px] leading-10 tracking-[-0.045em]">Docs</h1>
           <p className="mt-1 max-w-[68ch] text-[15px] leading-[22px] text-muted">
-            Everything Kedge can and can't do with your account, how it decides, and which parts of this testnet build are real or simulated. Nothing here is hidden behind the UI: every top-up has a transaction for each hop, and every decision keeps its inputs.
+            Everything Kedge can and can't do with your Velocity account, how it decides, and which parts of this testnet build are real or simulated. Nothing here is hidden behind the UI: every top-up has a transaction for each hop, and every decision keeps its inputs.
           </p>
+          <div className="mt-3"><CoinGeckoMark /></div>
         </header>
 
         <Section id="overview" title="How it works" icon="anchor">
@@ -47,15 +52,45 @@ export default function Docs() {
             nodes={[
               { icon: "pulse", title: "CoinGecko signals", sub: "price, 5-min volatility, Orca / Meteora / Raydium pools, Phoenix funding", tone: "sky" },
               { icon: "robot", title: "Keeper decides", sub: "health, liquidation odds, your caps", tone: "ink" },
-              { icon: "bridge", title: "NEAR Intents", sub: "on testnet: Tidepool, USDC on NEAR → dUSDT on Solana" },
+              { icon: "bridge", title: "NEAR Intents", sub: "on testnet: Tidepool, USDC from NEAR or an EVM testnet → dUSDT on Solana" },
               { icon: "coins", title: "Keeper receives", sub: "dUSDT lands in the keeper's Solana wallet" },
               { icon: "shield", title: "Margin lands", sub: "deposited into your Velocity account as delegate", tone: "tail" },
             ]}
           />
         </Section>
 
+
+        <Section id="venues" title="Supported venues" icon="live">
+          <p>Kedge names its perp venues clearly. Trading and top-ups run on one; the other is watched read-only.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <VelocityMark />
+            <PhoenixMark />
+          </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <Box title="Velocity — trading on devnet" icon="shield">
+              <VelocityLink>Velocity</VelocityLink> is a Solana perp DEX, forked from Drift (<a href="https://velocity.exchange" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">velocity.exchange</a>, <VelocityLink>docs</VelocityLink>). Kedge opens a Velocity devnet account owned by your wallet, and the keeper deposits dUSDT into it as a deposit-only delegate. The devnet oracle is stale, so Kedge does not send live fills; positions are paper, margin deposits are real.
+            </Box>
+            <Box title="Phoenix — read-only watch" icon="phoenix">
+              <PhoenixLink>Phoenix</PhoenixLink> is a Solana perp DEX by Ellipsis Labs (<a href="https://www.phoenix.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>, <PhoenixLink>docs</PhoenixLink>). It is mainnet-only, so Kedge watches trader margin and CoinGecko-priced markets and does not sign or move funds.
+            </Box>
+          </div>
+          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported as a trading venue in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against), Flash Trade (devnet exists but deposits are owner-signed and the oracle also looks stale; we did not integrate it), and mainnet Velocity or Phoenix fills (this hackathon build stays on testnet / paper).</p>
+        </Section>
+
+        <Section id="account" title="Your Velocity account" icon="wallet">
+          <p>Connecting a wallet does not, by itself, create a perp account. <b>Set up guard</b> does, and the walkthrough (help button in the top bar) explains the path first. Two cases:</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Box title="New wallet" icon="plus">
+              Setup creates a <VelocityLink>Velocity</VelocityLink> devnet perp account <b>owned by your wallet</b>, deposits test dUSDT from Velocity's faucet, and adds Kedge as a deposit-only delegate — typically one transaction — then you sign your limits, including the source chain for top-ups.
+            </Box>
+            <Box title="Existing Velocity account" icon="check">
+              If this wallet already has a Velocity account, Kedge skips creation. The setup flow only asks you to add the deposit-only delegate (if it is not already Kedge) and to save your guard limits. Your existing collateral stays yours.
+            </Box>
+          </div>
+        </Section>
+
         <Section id="delegate" title="Delegate access: deposit-only" icon="key">
-          <p>Velocity (a Drift v2 fork on Solana) lets an account owner name one <b>delegate</b>. Kedge's keeper is that delegate. The program decides what a delegate may do, not Kedge:</p>
+          <p><VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift) lets an account owner name one <b>delegate</b>. Kedge's keeper is that delegate. The program decides what a delegate may do, not Kedge:</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Can ok items={["Deposit collateral into your account (that's the top-up)", "Read your account (anyone can)"]} />
             <Can items={["Withdraw anything: the program checks the signer is the account authority and refuses a delegate (proof below)", "Change your delegate or close your account: both need your signature"]} />
@@ -104,7 +139,7 @@ export default function Docs() {
                 <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>24h charts and crash replays (5-minute)</td></tr>
                 <tr><td>OHLC</td><td><Mono>/coins/{"{id}"}/ohlc</Mono> and <Mono>/ohlc/range</Mono></td><td>30-day to max charts (BTC from 2013, SOL from 2020)</td></tr>
                 <tr><td>Pool trades</td><td><Mono>/onchain/.../pools/{"{pool}"}/trades</Mono></td><td>15-minute net flow; a large sell burst bumps σ</td></tr>
-                <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests: hourly to 90 days, daily beyond (majors to 2018)</td></tr>
+                <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests: hourly to 90 days, daily beyond (BTC from 2013, SOL from 2020)</td></tr>
               </tbody>
             </table>
           </div>
@@ -129,11 +164,11 @@ export default function Docs() {
         </Section>
 
         <Section id="topup" title="The cross-chain top-up" icon="bridge">
-          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents.</p>
+          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents. It does not matter where your funds sit: the guard's source chain can be NEAR testnet, Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia. Tidepool lists other chains too; those that are not a live Kedge reserve are named, with the reason, in the source-chain picker and at <Mono>GET /api/chains</Mono>.</p>
           <NumberedSteps
             steps={[
-              { title: "Quote", body: <>Kedge asks Tidepool, a free testnet version of NEAR Intents, for an exact-input quote: test USDC on NEAR → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
-              { title: "Pay", body: <>The NEAR reserve sends the USDC to the quote's one-time deposit address (storage registration + <Mono>ft_transfer</Mono> in one transaction). Receipt: NEAR transaction.</> },
+              { title: "Quote", body: <>Kedge asks Tidepool for an exact-input quote: test USDC on the source chain you picked → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
+              { title: "Pay", body: <>The matching reserve pays the quote's one-time deposit address — a NEAR <Mono>ft_transfer</Mono>, or an ERC-20 transfer on Sepolia. Receipt: the origin-chain transaction.</> },
               { title: "Settle", body: <>Tidepool's solver fills the intent on NEAR and pays dUSDT on Solana devnet. Receipts: the NEAR settlement and the Solana payout.</> },
               { title: "Deposit", body: <>The keeper deposits exactly what arrived into your Velocity account, as delegate. Receipt: Solana transaction. Your collateral goes up on chain; the position's margin goes up by the same amount.</> },
             ]}
@@ -168,7 +203,7 @@ export default function Docs() {
               <tbody className="[&_td]:border-t [&_td]:border-ink/[0.05] [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top">
                 <Row a="CoinGecko data" s="real" d="Live Pro API, cached server-side." />
                 <Row a="Velocity account, collateral, delegate" s="real" d="Solana devnet, your wallet signs." />
-                <Row a="Top-ups (NEAR → Tidepool → Solana → Velocity)" s="real" d="Testnet transactions, linked in the log." />
+                <Row a="Top-ups (source chain → Tidepool → Solana → Velocity)" s="real" d="Testnet transactions from NEAR, Base, Arbitrum or Ethereum, linked in the log." />
                 <Row a="Positions" s="paper" d={<>Opened at the live CoinGecko price, margined by your real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale (<a className="underline" href={tx(PROOFS.staleOracle)} target="_blank" rel="noreferrer">proof</a>).</>} />
                 <Row a="Shadow price" s="simulated" d="Optional shift of the price the keeper sees, to rehearse a dump. Labelled wherever it's on." />
                 <Row a="Replay a crash" s="simulated prices" d="Historical CoinGecko candles; top-ups can be real or simulated and are labelled." />
@@ -181,13 +216,14 @@ export default function Docs() {
 
         <Section id="agents" title="Use it as an agent" icon="plug">
           <p>Everything the UI shows comes from a small JSON API. No key needed to read.</p>
-          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://kedge-production.up.railway.app/api/status            # keeper, reserve, Velocity oracle age
+          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://kedge-production.up.railway.app/api/status            # keeper, reserves, Velocity oracle age
+curl -s https://kedge-production.up.railway.app/api/chains            # Tidepool source chains, live balances, honest caveats
 curl -s https://kedge-production.up.railway.app/api/markets           # CoinGecko signals per market
 curl -s https://kedge-production.up.railway.app/api/account/<wallet>  # collateral, delegate, positions, live decision
 curl -s https://kedge-production.up.railway.app/api/log/<wallet>      # decisions with inputs, top-ups with receipts
 curl -s -X POST https://kedge-production.up.railway.app/api/replay -H 'content-type: application/json' \\
   -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
-          <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono> and <Mono>GET /api/verify</Mono>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
+          <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/chains</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono> and <Mono>GET /api/verify</Mono>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
         </Section>
       </article>
     </div>

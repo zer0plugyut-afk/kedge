@@ -1,5 +1,6 @@
 import "server-only";
 import { HttpError } from "./auth";
+import { DEFAULT_SOURCE_CHAIN, isLiveSourceChain } from "@/lib/chains";
 import { DEFAULT_GUARD, type Guard } from "@/lib/risk/engine";
 
 const num = (v: unknown, lo: number, hi: number, name: string) => {
@@ -21,13 +22,13 @@ export function parseGuard(raw: unknown): Guard {
     maxTopUp: num(g.maxTopUp ?? DEFAULT_GUARD.maxTopUp, 1, 50, "Max top-up"),
     dailyCap: num(g.dailyCap ?? DEFAULT_GUARD.dailyCap, 1, 200, "Daily cap"),
     cooldownMin: num(g.cooldownMin ?? DEFAULT_GUARD.cooldownMin, 1, 1440, "Cooldown"),
-    sourceChain: g.sourceChain === "base-sepolia" ? "base-sepolia" : "near-testnet",
+    sourceChain: isLiveSourceChain(g.sourceChain) ? g.sourceChain : DEFAULT_SOURCE_CHAIN,
     shadowPct: num(g.shadowPct ?? 0, -30, 30, "Shadow price shift"),
   };
   if (out.triggerHealth >= out.targetHealth) throw new HttpError(400, "Target health must be above the trigger");
   if (out.warnHealth < out.triggerHealth) throw new HttpError(400, "Warn health must be at or above the trigger");
   if (out.maxTopUp > out.dailyCap) throw new HttpError(400, "Max top-up can't exceed the daily cap");
-  if (out.sourceChain !== "near-testnet") throw new HttpError(400, "Only NEAR testnet is live as a source chain today");
+  if (!isLiveSourceChain(out.sourceChain)) throw new HttpError(400, "That source chain is not live on this deployment");
   return out;
 }
 export { num };

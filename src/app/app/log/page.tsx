@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Pill, StepsReceipt, TxLinks } from "@/components/kit";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { PageHead } from "@/components/page-head";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { Empty, Segmented } from "@/components/ui/ui";
@@ -58,7 +59,7 @@ function Row({ e }: { e: Event }) {
   const [open, setOpen] = useState(false);
   const k = KIND[e.kind] ?? KIND.decision;
   const tone = e.action === "top_up" || e.action === "done" ? "sky" : e.action === "blocked" || e.action === "failed" || e.action === "liquidated" ? "down" : e.action === "warn" ? "warn" : e.action === "hold" || e.action === "survived" ? "up" : k.tone;
-  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number };
+  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number; sourceChain?: string };
   const expandable = !!(d.steps?.length || d.inputs || d.reasons);
   return (
     <li className="px-2 py-3 sm:px-3">
@@ -71,6 +72,7 @@ function Row({ e }: { e: Event }) {
             <span className="min-w-0 text-[14.5px] tracking-[-0.015em]">{e.title}</span>
             <Pill tone={tone}>{e.action.replace("_", " ")}</Pill>
             {d.shadowPct ? <Pill tone="sky" icon="eye">shadow {d.shadowPct}%</Pill> : null}
+            {d.sourceChain ? <Pill tone="neutral">{d.sourceChain}</Pill> : null}
           </span>
           {d.reasons?.[0] && <span className="mt-0.5 block truncate text-[12.5px] text-muted">{d.reasons.join(" ")}</span>}
           <TxLinks txs={d.txs} />
@@ -108,7 +110,7 @@ function Row({ e }: { e: Event }) {
                   <KV k="Trigger" v={price(d.assessment.triggerPrice)} />
                 </dl>
               )}
-              <div className="mt-2 text-[11.5px] text-muted">Margin source: {String(d.inputs.marginSource)}. Data by CoinGecko API.</div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">Margin source: {String(d.inputs.marginSource)}. {typeof d.sourceChain === "string" ? <>Source chain: {String(d.sourceChain)}.</> : null} <CoinGeckoMark text="" /></div>
             </div>
           )}
         </div>

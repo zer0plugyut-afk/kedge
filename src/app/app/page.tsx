@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { useOpenModal } from "@/components/app-shell";
 import { Addr, SectionCard, Stat } from "@/components/kit";
 import { MarketTable } from "@/components/market-table";
@@ -54,7 +55,7 @@ export default function Overview() {
         </SectionCard>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <SectionCard title="Markets" icon="pulse" actions={<span className="text-[12px] text-muted">Data by CoinGecko API</span>}>
+          <SectionCard title="Markets" icon="pulse" actions={<CoinGeckoMark className="text-[12px]" />}>
             <MarketTable />
           </SectionCard>
           <div className="space-y-5">
