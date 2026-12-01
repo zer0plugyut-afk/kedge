@@ -1,0 +1,30 @@
+[package]
+name = "kedge-phoenix-guard"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Deposit-only margin guard for Phoenix perps: a per-user PDA owns the Phoenix trader account, the keeper can only top it up within caps, and only the user can withdraw."
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+phoenix-rise = { version = "0.14", default-features = false, features = ["cpi"] }
+pinocchio = "0.9.3"
+pinocchio-pubkey = "0.3.0"
+pinocchio-system = "0.3"
+pinocchio-token = "0.4"
+solana-pubkey = { version = "4.2", features = ["curve25519"] }
+
+[dev-dependencies]
+phoenix-rise = { version = "0.14", default-features = false, features = ["core"] }
+phoenix-rise-litesvm-test = "0.14"
+solana-clock = "3"
+solana-compute-budget-interface = "3.0"
+solana-instruction = { version = "3.4", default-features = false, features = ["std"] }
+solana-transaction-error = "3.3"
+
+[lints.rust.unexpected_cfgs]
+check-cfg = ['cfg(target_os, values("solana"))']
+level = "allow"

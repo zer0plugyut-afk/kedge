@@ -1,7 +1,8 @@
 "use client";
 
+import { useWallet } from "@solana/wallet-adapter-react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Addr, HealthBar, Pill, SectionCard, Stat } from "@/components/kit";
 import { PageHead } from "@/components/page-head";
 import { inputCls } from "@/components/ui/extra";
@@ -18,14 +19,22 @@ type PhxAccount = { authority: string; subaccount: number; equity: number; maint
 const EXAMPLE = "GAWeZrGTaW76ZKCBpi4FtVvwUUiP6u8JCuxwjBumAvrV";
 
 export default function PhoenixPage() {
+  const { publicKey } = useWallet();
+  const mine = publicKey?.toBase58() ?? null;
   const [input, setInput] = useState(EXAMPLE);
   const [authority, setAuthority] = useState(EXAMPLE);
+  // Prefill with the connected Solana wallet when there is one.
+  useEffect(() => {
+    if (!mine) return;
+    setInput(mine);
+    setAuthority(mine);
+  }, [mine]);
   const q = useQuery({ queryKey: ["phoenix", authority], queryFn: () => api<{ accounts: PhxAccount[] }>(`/api/phoenix/${authority}`), refetchInterval: 20_000 });
   return (
     <>
       <PageHead
         title="Phoenix watch"
-        sub="Phoenix is a Solana perp DEX by Ellipsis Labs. It runs on mainnet only, so Kedge watches it read-only: any trader's live margin from Phoenix's public API, each market priced by CoinGecko. No keys, no signing, nothing moves. Trading and top-ups in Kedge run on Velocity devnet, not Phoenix."
+        sub="Phoenix is a Solana perp DEX by Ellipsis Labs. It runs on mainnet only, so this page is read-only: any trader's live margin from Phoenix's public API, each market priced by CoinGecko. No keys, no signing, nothing moves. Kedge's top-ups run on Velocity devnet today. On mainnet, Phoenix would be guarded by Kedge's guard program, shown below. It isn't deployed yet."
       />
       <div className="mb-5 flex flex-wrap items-center gap-4">
         <PhoenixMark />
@@ -43,7 +52,7 @@ export default function PhoenixPage() {
         <input className={`${inputCls} font-mono text-[13px]`} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Phoenix trader authority (Solana address)" spellCheck={false} aria-label="Trader authority" />
         <Button type="submit" variant="primary" icon="phoenix">Watch</Button>
       </form>
-      <p className="mt-2 px-1 text-[12px] text-muted">The default is an active trader picked from Phoenix's public fills feed, just to show the view.</p>
+      <p className="mt-2 px-1 text-[12px] text-muted">{mine && authority === mine ? "Showing your connected wallet." : "The default is an active trader picked from Phoenix's public fills feed, just to show the view."}{mine && authority !== mine && <> <button type="button" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink" onClick={() => { setInput(mine); setAuthority(mine); }}>Use my wallet</button></>}</p>
       {q.error && <StatusNote tone="err" className="mt-4">{(q.error as Error).message}</StatusNote>}
       <div className="mt-5 space-y-5">
         {q.data?.accounts.length === 0 && <div className="panel rounded-[24px] p-5"><Empty title="No Phoenix account" text="This address has no Phoenix trader state." /></div>}
@@ -93,10 +102,64 @@ export default function PhoenixPage() {
           </SectionCard>
         ))}
         {q.isLoading && <div className="panel h-60 animate-pulse rounded-[24px]" />}
+        <GuardOnPhoenix account={q.data?.accounts[0] ?? null} />
         <div className="rounded-2xl bg-well px-4 py-3 text-[12.5px] leading-[18px] text-muted">
-          <Icon name="info" size={14} className="mr-1 inline" /> Why read-only: Phoenix has no devnet, and Kedge doesn't spend mainnet funds. The same guard math (maintenance = initial margin × Phoenix's maintenance factor) margins Kedge's long-tail paper positions.
+          <Icon name="info" size={14} className="mr-1 inline" /> Why read-only: Phoenix has no devnet or testnet, and Kedge doesn't spend mainnet funds. The guard program is tested locally on LiteSVM against Phoenix's real programs. The same guard math (maintenance = initial margin × Phoenix's maintenance factor) margins Kedge's long-tail paper positions.
         </div>
       </div>
     </>
+  );
+}
+
+const TOPUPS = [100, 250, 500] as const;
+const healthAfter = (equity: number, maintenance: number, add: number) => (equity + add > 0 ? Math.max(0, 100 * (1 - maintenance / (equity + add))) : 0);
+
+/** How Phoenix would be guarded on mainnet by programs/kedge-phoenix-guard. Not deployed. */
+function GuardOnPhoenix({ account }: { account: PhxAccount | null }) {
+  const [topup, setTopup] = useState<number>(250);
+  const steps = [
+    { title: "Open a guard", body: "One signature. The guard program registers a Phoenix account owned by its own address and makes your wallet the position authority, so you still trade as usual." },
+    { title: "Fund the vault", body: "Send USDC to the guard vault and set a per-top-up cap and a daily cap." },
+    { title: "Keeper tops up", body: "When the odds climb, the keeper moves USDC from your vault into your Phoenix margin, within your caps." },
+    { title: "Only you withdraw", body: "The keeper can't withdraw, trade or change settings. Withdrawals need your signature and go only to your own account." },
+  ];
+  const needFor50 = account && account.maintenance > 0 ? Math.max(0, 2 * account.maintenance - account.equity) : null;
+  return (
+    <SectionCard title="Guard on Phoenix" icon="shield" actions={<Pill tone="warn">Not deployed</Pill>}>
+      <ol className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {steps.map((s, i) => (
+          <li key={s.title} className="flex min-w-0 gap-3 rounded-2xl bg-well px-4 py-3">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-[12px] text-on-ink tabular-nums">{i + 1}</span>
+            <div className="min-w-0">
+              <div className="text-[14px] tracking-[-0.015em]">{s.title}</div>
+              <div className="mt-0.5 text-[12.5px] leading-[18px] text-ink/70">{s.body}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 rounded-2xl p-4 ring-1 ring-inset ring-ink/[0.06]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[14px]">What margin you&apos;d get</div>
+          <div className="flex gap-1.5" role="group" aria-label="Top-up size">
+            {TOPUPS.map((t) => (
+              <button key={t} type="button" onClick={() => setTopup(t)} aria-pressed={topup === t} className={`rounded-full px-3 py-1 text-[12.5px] tabular-nums ${topup === t ? "bg-ink text-on-ink" : "bg-well text-ink/70 hover:text-ink"}`}>
+                +{usd(t)}
+              </button>
+            ))}
+          </div>
+        </div>
+        {account ? (
+          <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+            <Stat label="Portfolio value" value={usd(account.equity + topup)} sub={`now ${usd(account.equity)}`} />
+            <Stat label="Health after" value={healthAfter(account.equity, account.maintenance, topup).toFixed(1)} sub={`now ${account.health.toFixed(1)}`} tone="up" />
+            <Stat label="To reach health 50" value={needFor50 === null ? "—" : usd(needFor50)} sub={needFor50 === 0 ? "already above" : "in top-ups"} />
+            <Stat label="Maintenance" value={usd(account.maintenance)} sub="stays the same" />
+          </div>
+        ) : (
+          <p className="mt-2 text-[13px] text-muted">Watch an address with a Phoenix account to see how a top-up would change its health.</p>
+        )}
+        <p className="mt-3 text-[12px] leading-[17px] text-muted">Health is 100 × (1 − maintenance ÷ portfolio value), the same as above. A top-up raises portfolio value and leaves maintenance unchanged. The program is in <span className="font-mono">programs/kedge-phoenix-guard</span>. It is tested on LiteSVM against Phoenix&apos;s real programs and isn&apos;t deployed: a mainnet launch needs an audit and real funds.</p>
+      </div>
+    </SectionCard>
   );
 }

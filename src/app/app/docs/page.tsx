@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Docs · Kedge", description: "How Ke
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "overview", title: "How it works", icon: "anchor" },
+  { id: "on-mainnet", title: "On mainnet", icon: "phoenix" },
   { id: "keeper-users", title: "One keeper, every user", icon: "robot" },
   { id: "venues", title: "Supported venues", icon: "live" },
   { id: "account", title: "Your Velocity account", icon: "wallet" },
@@ -63,6 +64,23 @@ export default function Docs() {
 
 
 
+        <Section id="on-mainnet" title="On mainnet" icon="phoenix">
+          <p><b>Today, on testnet:</b> <VelocityLink>Velocity</VelocityLink> runs the hands-free guard on Solana devnet, with Velocity's own deposit-only delegate. <b>On mainnet:</b> <PhoenixLink>Phoenix</PhoenixLink> is guarded through Kedge's own Solana program, <Mono>programs/kedge-phoenix-guard</Mono>. Phoenix has no devnet or testnet, so the program is tested locally on LiteSVM against Phoenix's real programs and official test fixture. It is not deployed. A mainnet launch needs an audit and real funds.</p>
+          <NumberedSteps
+            steps={[
+              { title: "Open a guard (one signature)", body: <>The program creates a guard for your wallet and registers a new Phoenix trader account. That account is owned by a program address (PDA) only the guard can sign for. In the same transaction it makes <b>your wallet the Phoenix position authority</b>, so you keep trading from your own wallet as usual. Phoenix doesn't let an existing trader account change owner, so the guard opens a new one. Move your margin over by withdrawing from your old account into the guard vault, then open positions on the guarded account. Phoenix's own onboarding still applies to it.</> },
+              { title: "Fund the vault, set your caps", body: <>Send USDC to the guard vault with a plain transfer. Set a per-top-up cap and a daily cap.</> },
+              { title: "The keeper tops up", body: <>When the odds climb, the keeper calls <Mono>keeper_deposit</Mono>. USDC goes from your vault through Ember into your Phoenix margin, and only within your caps.</> },
+              { title: "You stay in control", body: <>Only your signature can withdraw, and funds only go back to a USDC account you own. You can change the caps, revoke or rotate the keeper, or close the guard at any time.</> },
+            ]}
+          />
+          <div className="grid gap-3 md:grid-cols-2">
+            <Can ok items={["Top up your Phoenix margin from your guard vault, within the per-top-up and daily caps", "Read your account (anyone can)"]} />
+            <Can items={["Withdraw: the guard requires your signature, and Phoenix itself refuses the keeper (Incorrect authority)", "Trade: the program has no trade instruction, and Phoenix refuses the keeper's orders", "Change caps, swap the keeper, close the guard, or send funds to any account but yours"]} />
+          </div>
+          <Note>Proven in the repo's LiteSVM tests (<Mono>cargo test</Mono> in <Mono>programs/kedge-phoenix-guard</Mono>), against Phoenix, Ember and Hawkeye programs fetched from mainnet. Covered: top-ups within caps, the per-top-up and daily caps, the daily reset, the keeper unable to withdraw, trade or change settings, user-only withdrawals to the user's own account, revoke, and close. Other Solana perp DEXs we checked: Flash Trade lets anyone fund a trader's deposit ledger, but moving it into a position needs the owner or a session key. Adrena's add-collateral is owner-signed, so a program-owned account may work but is unverified. Jupiter Perps uses owner-signed requests, and its program defines a "CPI not allowed" error. These are possible future venues. None of them is built.</Note>
+        </Section>
+
         <Section id="keeper-users" title="One keeper, every user" icon="robot">
           <p>One keeper serves every user. It is a single process that, every 15 seconds, reads CoinGecko once per market (shared cache) and then walks each open position. Guard settings, caps, daily budget and the decision log are <b>per wallet</b>. When a top-up fires, the keeper receives dUSDT and deposits it only into <b>that user's</b> Velocity account, as a deposit-only delegate. Another user's account is never credited, and one user's caps never apply to someone else.</p>
         </Section>
@@ -81,7 +99,7 @@ export default function Docs() {
               <PhoenixLink>Phoenix</PhoenixLink> is a Solana perp DEX by Ellipsis Labs (<a href="https://www.phoenix.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>, <PhoenixLink>docs</PhoenixLink>). It is mainnet-only, so Kedge watches trader margin and CoinGecko-priced markets and does not sign or move funds.
             </Box>
           </div>
-          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported as a trading venue in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against) and Flash Trade (devnet exists but deposits are owner-signed and the oracle also looks stale; we did not integrate it). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
+          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported as a trading venue in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against), Flash Trade, Adrena and Jupiter Perps (see <a href="#on-mainnet" className="underline decoration-ink/25 underline-offset-[3px]">On mainnet</a> for how each could be guarded). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
         </Section>
 
         <Section id="account" title="Your Velocity account" icon="wallet">
@@ -178,7 +196,7 @@ export default function Docs() {
               <ul className="list-disc space-y-1 pl-5">
                 <li>Solana RPC: devnet → mainnet-beta (sends would go here; this build does not send).</li>
                 <li>Velocity program ID stays <Mono>vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P</Mono>, but it is a separate mainnet deployment. Live state is read from <a href="https://data.velocity.exchange" className="underline decoration-ink/25 underline-offset-[3px]">data.velocity.exchange</a>.</li>
-                <li>Phoenix is already mainnet-only; the dry run uses the same public trader-state API.</li>
+                <li>Phoenix is already mainnet-only; the dry run uses the same public trader-state API. Guarding Phoenix uses the Kedge guard program (see <a href="#on-mainnet" className="underline decoration-ink/25 underline-offset-[3px]">On mainnet</a>): tested on LiteSVM, not deployed.</li>
                 <li>Cross-chain quotes: Tidepool (testnet of NEAR Intents) → official <a href="https://1click.chaindefuser.com" className="underline decoration-ink/25 underline-offset-[3px]">1Click</a> at <Mono>https://1click.chaindefuser.com</Mono>, always with <Mono>dry: true</Mono>.</li>
                 <li>Source-chain allowance on mainnet: the same capped <Mono>approve</Mono> would use mainnet USDC. Not built, and this app never spends on mainnet. On testnet the per-user allowance is already live.</li>
                 <li>Oracles: Velocity devnet is stale, so testnet positions stay paper. Velocity mainnet oracles are live; the dry run still prices risk with CoinGecko and reports the venue's own health and liquidation price.</li>

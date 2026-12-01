@@ -6,6 +6,15 @@ Docs: /app/docs
 CoinGecko endpoint map: /app/data
 Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
 
+## On mainnet
+- Testnet today: Velocity (Solana devnet) runs the hands-free guard with Velocity's deposit-only delegate.
+- Mainnet: Phoenix is guarded through Kedge's Solana program programs/kedge-phoenix-guard (Pinocchio + phoenix-rise CPI). Phoenix has no devnet or testnet.
+- How it works: one user signature opens a guard. A per-user PDA owns a new Phoenix trader account, and the user's wallet becomes the position authority, so the user trades as usual. The user funds a guard vault with USDC and sets a per-top-up cap and a daily cap.
+- The keeper can only call keeper_deposit (vault -> Ember -> Phoenix margin, within the caps). It cannot withdraw, trade, change caps, swap the keeper or close the guard. Phoenix itself refuses the keeper as trader (IncorrectAuthority).
+- Only the user can withdraw, and only to a USDC account the user owns. The user can revoke or rotate the keeper, change caps, or close the guard.
+- Status: tested on LiteSVM against Phoenix's real programs and official Rise fixture. Not deployed; it needs an audit and real funds. The app never signs or spends on mainnet.
+- Researched future venues (not built): Flash Trade (deposit_direct lets anyone fund a trader's deposit ledger; moving it into a position needs the owner or a session key), Adrena (add-collateral is owner-signed; a program-owned account is unverified), Jupiter Perps (owner-signed requests; the IDL defines CPINotAllowed).
+
 ## What's real vs simulated
 - Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, per-user capped EVM allowance (approve + keeper transferFrom while away), every top-up hop (origin-chain tx, Tidepool settlement, Solana payout, Velocity deposit into that user's account only). The shared testnet reserve is a labelled demo/testnet fallback.
 - Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
@@ -52,7 +61,7 @@ Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached serv
 - GET /api/log/{wallet}?limit=50 — decisions with inputs; top-ups with receipts
 - GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60
 - GET /api/replay — crash scenarios and any running replay
-- GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko
+- GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko. The /app/phoenix page prefills the connected wallet and shows the Guard on Phoenix steps.
 - GET /api/mainnet/simulate?trader={wallet} — Mainnet dry run: Phoenix + Velocity positions, decide() as 'dry run', NEAR Intents 1Click quotes with dry: true. signed: false, spent: false. Never sends a transaction.
 
 ## Write

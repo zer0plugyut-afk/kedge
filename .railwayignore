@@ -6,3 +6,4 @@ agent-wallet.json
 node_modules
 .next
 .secrets
+programs

@@ -14,6 +14,7 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 ## Contents
 
 - [What it is](#what-it-is)
+- [On mainnet](#on-mainnet)
 - [Hackathon](#hackathon)
 - [Judging-criteria map](#judging-criteria-map)
 - [How CoinGecko API is used](#how-coingecko-api-is-used)
@@ -40,7 +41,7 @@ One keeper serves every user. It is a single process that, every 15 seconds, rea
 | **Top-up** | **Your funds, your wallet, one capped signature.** Approve a cap in any injected EVM wallet (Ethereum / Base / Arbitrum Sepolia); while you are away the keeper `transferFrom`s up to that cap and your daily limit. [Tidepool](https://www.usetidepool.tech) routes test USDC → dUSDT on Solana devnet → Velocity deposit, ~30–60 s, receipts on every hop. The shared testnet reserve is a labelled demo/testnet fallback. |
 | **Log** | Per user: every decision keeps its CoinGecko inputs; every top-up keeps its transactions. |
 | **Replay / backtest** | 5-minute pool candles through a recorded crash, or up to years of CoinGecko history (hourly to 90 days, daily beyond, as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020). |
-| **Phoenix watch** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX (mainnet only). Kedge watches it read-only, priced by CoinGecko. |
+| **Phoenix watch** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX (mainnet only). Kedge watches it read-only, priced by CoinGecko, and shows how the [mainnet guard program](#on-mainnet) would top it up. |
 | **CoinGecko data** | A live panel of which endpoint feeds which decision, with numbers from this cycle: `/app/data`. |
 
 
@@ -54,6 +55,33 @@ One keeper serves every user. It is a single process that, every 15 seconds, rea
 | --- | --- |
 | [![Decision log, light](docs/shots/log-light.png)](docs/shots/log-light.png) | [![Decision log, dark](docs/shots/log-dark.png)](docs/shots/log-dark.png) |
 
+
+## On mainnet
+
+**Testnet today:** [Velocity](https://docs.velocity.exchange) runs the hands-free guard on Solana devnet, using Velocity's own deposit-only delegate. **On mainnet,** [Phoenix](https://docs.phoenix.trade) is guarded through Kedge's own Solana program, [`programs/kedge-phoenix-guard`](programs/kedge-phoenix-guard). Phoenix has **no devnet or testnet**, so the program is tested locally with LiteSVM against Phoenix's real programs and official Rise test fixture. It is **not deployed**: a mainnet launch needs an audit and real funds.
+
+How a trader moves under the guard:
+
+1. **Open a guard (one signature).** The program creates a guard for your wallet and registers a new Phoenix trader account owned by a program address (PDA) that only the guard can sign for. In the same transaction it makes **your wallet the Phoenix position authority**, so you keep trading from your own wallet. Phoenix doesn't let an existing trader account change owner, so you move margin over: withdraw from your old account into the guard vault, then open positions on the guarded account. Phoenix's own onboarding still applies to it.
+2. **Fund the vault and set caps.** Send USDC to the guard vault with a plain transfer. Set a per-top-up cap and a daily cap.
+3. **The keeper tops up.** When the odds climb, the keeper calls `keeper_deposit`, which moves USDC from your vault through Ember into your Phoenix margin, within your caps.
+4. **You stay in control.** Only your signature can withdraw, and withdrawals only go to a USDC account you own. You can change caps, revoke or rotate the keeper, or close the guard at any time.
+
+| The keeper can | The keeper can't |
+| --- | --- |
+| Top up your Phoenix margin from your guard vault, within the per-top-up and daily caps | Withdraw: the guard requires your signature, and Phoenix itself refuses the keeper (`Incorrect authority`) |
+| | Trade: the program has no trade instruction, and Phoenix refuses the keeper's orders |
+| | Change caps, swap the keeper, close the guard, or send funds anywhere but your own account |
+
+Every row above is checked by a test (`cargo test` in the program folder; see its [README](programs/kedge-phoenix-guard/README.md)).
+
+**Other Solana perp DEXs we checked.** These are possible future venues. None of them is built:
+
+| Venue | Public testnet | How a top-up could work |
+| --- | --- | --- |
+| [Flash Trade](https://docs.flash.trade) | Yes. Devnet program `FTPP4jEWW1n8s2FEccwVfS9KCPjpndaswg7Nkkuz4ER4` has live pools, but no documented faucet. | Its v2 `deposit_direct` lets anyone fund a trader's deposit ledger. Moving that money into a position (`add_collateral_er`) needs the owner or a session key, and trading runs on a MagicBlock ephemeral rollup. |
+| [Adrena](https://docs.adrena.xyz) | No usable one. The devnet program has had no activity since Sep 2024, and its main pool isn't on devnet. | `add_collateral_long/short` is owner-signed, with no collateral delegate. A program-owned account like the Phoenix guard may work, but that's unverified because the source isn't public. |
+| [Jupiter Perps](https://dev.jup.ag/docs/perps) | No | Add-collateral is an owner-signed request that Jupiter's keepers execute. Positions are tied to the owner wallet, and the IDL defines a `CPINotAllowed` error. |
 
 ## Hackathon
 
@@ -104,6 +132,7 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 - Tidepool pays dUSDT on Solana devnet to the keeper; the next transaction deposits it.
 - Wallets: Solana Wallet Standard. The server builds unsigned transactions and relays signed ones (`/api/tx/send`). The browser never has an RPC URL.
 - Phoenix (mainnet) is read through its public API for the watch page and for long-tail margin specs.
+- `programs/kedge-phoenix-guard` (Rust, Pinocchio, `phoenix-rise` CPI) is the mainnet guard for Phoenix. A PDA owns the trader account, the keeper can only deposit, and only the user can withdraw. It is tested on LiteSVM and not deployed ([On mainnet](#on-mainnet)).
 
 
 ## Supported venues
@@ -111,9 +140,9 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 | Venue | Role in Kedge | Why |
 | --- | --- | --- |
 | **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | Trading venue on **Solana devnet**. Account creation, faucet dUSDT, deposit-only delegate, real margin deposits. | A Solana perp DEX, forked from Drift. This is where Kedge executes. Devnet oracle is stale, so positions are paper; deposits are real. |
-| **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Read-only** watch of mainnet trader margin and CoinGecko-priced markets. | A Solana perp DEX by Ellipsis Labs. Mainnet only — no signing, no top-ups, nothing moves. |
+| **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Read-only** watch of mainnet trader margin and CoinGecko-priced markets. The mainnet guard program is in the repo, tested on LiteSVM, and not deployed. | A Solana perp DEX by Ellipsis Labs. Mainnet only. The app signs nothing and moves nothing on Phoenix. See [On mainnet](#on-mainnet). |
 | Drift | Not supported | Paused after the 1 Apr 2026 exploit. Velocity is the fork we use. |
-| Flash Trade | Not supported | Devnet exists, but deposits are owner-signed and the oracle also looks stale. We did not integrate it. |
+| Flash Trade, Adrena, Jupiter Perps | Not supported yet | Researched as possible future venues. See [On mainnet](#on-mainnet). |
 | Velocity or Phoenix **mainnet** fills | Not supported | This build stays on testnet / paper. No mainnet spend. |
 
 ## Code structure
@@ -126,6 +155,7 @@ kedge/
 │   └── api/                  # JSON API, including /api/health, /api/chains, /api/coingecko/*, /api/risk, /api/demo/run, /api/verify, /api/mainnet/simulate
 ├── src/components/           # UI: shell, walkthrough, setup/open modals, charts, CoinGecko/venue marks, source-chain picker
 ├── src/lib/                  # Shared types, markets, chains catalog, risk engine (pure, tested), verified txs
+├── programs/kedge-phoenix-guard/  # Solana program: deposit-only Phoenix guard (Pinocchio + phoenix-rise CPI, LiteSVM tests)
 ├── src/server/               # Keeper, CoinGecko Pro client, Tidepool, 1Click dry quotes, NEAR/EVM payers, Velocity, Solana txs
 ├── public/brand/             # Official CoinGecko, Velocity and Phoenix marks (see SOURCE.txt)
 ├── public/llms.txt           # Agent-oriented description + curl examples
