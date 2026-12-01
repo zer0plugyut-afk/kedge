@@ -1,0 +1,33 @@
+import "server-only";
+import { HttpError } from "./auth";
+import { DEFAULT_GUARD, type Guard } from "@/lib/risk/engine";
+
+const num = (v: unknown, lo: number, hi: number, name: string) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < lo || n > hi) throw new HttpError(400, `${name} must be between ${lo} and ${hi}`);
+  return n;
+};
+
+/** Guard settings from a signed payload, with hard bounds so a guard can never be set to drain the reserve. */
+export function parseGuard(raw: unknown): Guard {
+  const g = (raw ?? {}) as Partial<Record<keyof Guard, unknown>>;
+  const out: Guard = {
+    enabled: g.enabled === undefined ? DEFAULT_GUARD.enabled : !!g.enabled,
+    warnHealth: num(g.warnHealth ?? DEFAULT_GUARD.warnHealth, 5, 95, "Warn health"),
+    triggerHealth: num(g.triggerHealth ?? DEFAULT_GUARD.triggerHealth, 5, 90, "Trigger health"),
+    maxLiqProbability: num(g.maxLiqProbability ?? DEFAULT_GUARD.maxLiqProbability, 0.01, 0.9, "Liquidation odds limit"),
+    horizonMin: num(g.horizonMin ?? DEFAULT_GUARD.horizonMin, 5, 1440, "Horizon"),
+    targetHealth: num(g.targetHealth ?? DEFAULT_GUARD.targetHealth, 10, 95, "Target health"),
+    maxTopUp: num(g.maxTopUp ?? DEFAULT_GUARD.maxTopUp, 1, 50, "Max top-up"),
+    dailyCap: num(g.dailyCap ?? DEFAULT_GUARD.dailyCap, 1, 200, "Daily cap"),
+    cooldownMin: num(g.cooldownMin ?? DEFAULT_GUARD.cooldownMin, 1, 1440, "Cooldown"),
+    sourceChain: g.sourceChain === "base-sepolia" ? "base-sepolia" : "near-testnet",
+    shadowPct: num(g.shadowPct ?? 0, -30, 30, "Shadow price shift"),
+  };
+  if (out.triggerHealth >= out.targetHealth) throw new HttpError(400, "Target health must be above the trigger");
+  if (out.warnHealth < out.triggerHealth) throw new HttpError(400, "Warn health must be at or above the trigger");
+  if (out.maxTopUp > out.dailyCap) throw new HttpError(400, "Max top-up can't exceed the daily cap");
+  if (out.sourceChain !== "near-testnet") throw new HttpError(400, "Only NEAR testnet is live as a source chain today");
+  return out;
+}
+export { num };

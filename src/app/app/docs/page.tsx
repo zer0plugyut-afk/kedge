@@ -1,0 +1,251 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { FlowDiagram, NumberedSteps } from "@/components/diagram";
+import { Icon, type IconName } from "@/components/ui/icons";
+import { PROOFS, VELOCITY_PROGRAM, DEMO_VELOCITY_USER } from "@/lib/proofs";
+
+export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: delegate access, capped allowance, how the keeper decides, the Tidepool top-up, receipts, revoking, and what's simulated." };
+
+const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+const SECTIONS: { id: string; title: string; icon: IconName }[] = [
+  { id: "overview", title: "How it works", icon: "anchor" },
+  { id: "delegate", title: "Delegate access", icon: "key" },
+  { id: "allowance", title: "Source-chain allowance", icon: "lock" },
+  { id: "decide", title: "How the keeper decides", icon: "robot" },
+  { id: "topup", title: "The cross-chain top-up", icon: "bridge" },
+  { id: "log", title: "Decision log and receipts", icon: "log" },
+  { id: "revoke", title: "How to revoke", icon: "x-circle" },
+  { id: "real", title: "What's real, what's simulated", icon: "eye" },
+  { id: "agents", title: "Use it as an agent", icon: "plug" },
+];
+
+export default function Docs() {
+  return (
+    <div className="grid gap-8 xl:grid-cols-[220px_minmax(0,1fr)]">
+      <nav className="hidden xl:block" aria-label="On this page">
+        <div className="sticky top-24 space-y-0.5">
+          <div className="mb-2 px-3 text-[12px] text-muted">On this page</div>
+          {SECTIONS.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="flex items-center gap-2 rounded-full px-3 py-1.5 text-[13.5px] text-ink/60 hover:bg-ink/[0.04] hover:text-ink">
+              <Icon name={s.icon} size={15} /> {s.title}
+            </a>
+          ))}
+        </div>
+      </nav>
+      <article className="min-w-0 space-y-6">
+        <header>
+          <h1 className="text-[34px] leading-10 tracking-[-0.045em]">Docs</h1>
+          <p className="mt-1 max-w-[68ch] text-[15px] leading-[22px] text-muted">
+            Everything Kedge can and can't do with your account, how it decides, and which parts of this testnet build are real or simulated. Nothing here is hidden behind the UI: every top-up has a transaction for each hop, and every decision keeps its inputs.
+          </p>
+        </header>
+
+        <Section id="overview" title="How it works" icon="anchor">
+          <p>Long-tail perps (memecoins, new listings) move 10–30% in minutes and their pools are thin, so a position can go from fine to liquidated before you see it. Kedge watches the position with CoinGecko data and, when the risk crosses your line, adds margin from another chain before the liquidation price is reached.</p>
+          <FlowDiagram
+            labels={["every 15 s", "if odds or health cross", "about a minute", "deposit as delegate"]}
+            nodes={[
+              { icon: "pulse", title: "CoinGecko signals", sub: "price, 5-min volatility, Orca / Meteora / Raydium pools, Phoenix funding", tone: "sky" },
+              { icon: "robot", title: "Keeper decides", sub: "health, liquidation odds, your caps", tone: "ink" },
+              { icon: "bridge", title: "Tidepool swap", sub: "USDC on NEAR testnet → dUSDT on Solana devnet" },
+              { icon: "coins", title: "Keeper receives", sub: "dUSDT lands in the keeper's Solana wallet" },
+              { icon: "shield", title: "Margin lands", sub: "deposited into your Velocity account as delegate", tone: "tail" },
+            ]}
+          />
+        </Section>
+
+        <Section id="delegate" title="Delegate access: deposit-only" icon="key">
+          <p>Velocity (a Drift v2 fork on Solana) lets an account owner name one <b>delegate</b>. Kedge's keeper is that delegate. The program decides what a delegate may do, not Kedge:</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Can ok items={["Deposit collateral into your account (that's the top-up)", "Read your account (anyone can)"]} />
+            <Can items={["Withdraw anything: the program checks the signer is the account authority and refuses a delegate (proof below)", "Change your delegate or close your account: both need your signature"]} />
+          </div>
+          <Note>
+            Kedge never places or cancels orders with its delegate access, though Velocity would allow a delegate to. If you'd rather not trust that, revoke and the keeper can still watch and log, but not top up.
+          </Note>
+          <Proof
+            items={[
+              { label: "Keeper deposits a real top-up into the demo account as delegate", sig: PROOFS.delegateDeposit },
+              { label: "Keeper tries to withdraw from it: refused (ConstraintHasOne 0x7d1)", sig: PROOFS.refusedWithdraw },
+            ]}
+          />
+          <p className="text-[13px] text-muted">Program <Mono>{VELOCITY_PROGRAM}</Mono> · demo account <Mono>{DEMO_VELOCITY_USER}</Mono></p>
+        </Section>
+
+        <Section id="allowance" title="The source-chain allowance" icon="lock">
+          <p>A top-up spends USDC on the source chain. Kedge caps that spend twice: <b>max per top-up</b> (≤ 50) and a <b>rolling 24-hour cap</b> (≤ 200), both chosen by you and checked by the keeper before it asks Tidepool for a quote. A cooldown stops repeat top-ups on the same move.</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <Box title="This testnet build (honest version)" icon="warning" tone="warn">
+              One shared reserve, <Mono>kedge-reserve.testnet</Mono>, holds test USDC and pays every top-up. Your caps are enforced by Kedge's keeper, so on testnet you're trusting Kedge's code with Kedge's own test funds, never yours.
+            </Box>
+            <Box title="On mainnet (the design)" icon="shield">
+              The source funds stay in your wallet. You grant a capped allowance instead: an ERC-20 <Mono>approve</Mono> for exactly the cap on Base, or a NEAR function-call key limited to <Mono>ft_transfer</Mono> with a fixed allowance. The keeper can only spend up to that, and you can zero it at any time.
+            </Box>
+          </div>
+        </Section>
+
+        <Section id="decide" title="How the keeper decides" icon="robot">
+          <p>Every 15 seconds, for each open position, with one cached CoinGecko read per market shared by all users:</p>
+          <div className="scrollbar-none -mx-1 overflow-x-auto px-1">
+            <table className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="text-left text-[12px] text-muted">
+                  <th className="pb-2 font-normal">Signal</th>
+                  <th className="pb-2 font-normal">CoinGecko endpoint</th>
+                  <th className="pb-2 font-normal">Used for</th>
+                </tr>
+              </thead>
+              <tbody className="[&_td]:border-t [&_td]:border-ink/[0.05] [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top">
+                <tr><td>Price</td><td><Mono>/simple/price</Mono></td><td>Equity, health, distance to liquidation</td></tr>
+                <tr><td>Volatility</td><td><Mono>/coins/{"{id}"}/market_chart</Mono> (5-min, 24 h)</td><td>σ per √minute; the larger of the 24 h and last-30-min estimate</td></tr>
+                <tr><td>Pool liquidity</td><td><Mono>/onchain/networks/solana/tokens/{"{mint}"}/pools</Mono></td><td>Orca / Meteora / Raydium depth → grade A–D → σ multiplier 1.0–1.6 (+0.15 if a pool moved 5% in an hour)</td></tr>
+                <tr><td>DEX lead</td><td>same pools, top pool price vs aggregate</td><td>Shown as DEX gap; pools often move first</td></tr>
+                <tr><td>Funding</td><td><Mono>/derivatives/exchanges/phoenix</Mono></td><td>Funding cost per day on the position</td></tr>
+                <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>Charts and crash replays (5-minute)</td></tr>
+                <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="rounded-2xl bg-well px-4 py-3.5 font-mono text-[12.5px] leading-[20px]">
+            equity = margin + size × (price − entry)
+            <br />
+            maintenance = size × price × MMR
+            <br />
+            health = 100 × (1 − maintenance / equity)
+            <br />
+            odds = 2 × Φ(−|ln(liq / price)| / (σ_eff × √horizon))
+          </div>
+          <NumberedSteps
+            steps={[
+              { title: "Hold", body: "Health above your warn line and odds under your limit." },
+              { title: "Warn", body: "Health under the warn line: logged, nothing spent." },
+              { title: "Top up", body: "Health under the trigger, or odds over the limit (default 15% within 60 minutes). Size = the larger of what brings health back to your target and what halves the odds, capped by your per-top-up limit and what's left of the daily cap." },
+              { title: "Blocked", body: "Wanted to top up but a rule said no: guard paused, cooldown, cap used up, reserve too low, or Kedge isn't your delegate. The reason is logged." },
+            ]}
+          />
+          <Note>MMR comes from the venue: Velocity's on-chain perp market account for SOL, BTC and ETH, and Phoenix's live market spec for long-tail markets (maintenance = 1/max leverage × maintenance factor).</Note>
+        </Section>
+
+        <Section id="topup" title="The cross-chain top-up" icon="bridge">
+          <NumberedSteps
+            steps={[
+              { title: "Quote", body: <>Kedge asks Tidepool (a NEAR Intents / 1Click testnet) for an exact-input quote: test USDC on NEAR → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
+              { title: "Pay", body: <>The NEAR reserve sends the USDC to the quote's one-time deposit address (storage registration + <Mono>ft_transfer</Mono> in one transaction). Receipt: NEAR transaction.</> },
+              { title: "Settle", body: <>Tidepool's solver fills the intent on NEAR and pays dUSDT on Solana devnet. Receipts: the NEAR settlement and the Solana payout.</> },
+              { title: "Deposit", body: <>The keeper deposits exactly what arrived into your Velocity account, as delegate. Receipt: Solana transaction. Your collateral goes up on chain; the position's margin goes up by the same amount.</> },
+            ]}
+          />
+          <Note>End to end this takes about 45–60 seconds on testnet. Top-ups run one at a time so nonces and balances never race.</Note>
+        </Section>
+
+        <Section id="log" title="Decision log and receipts" icon="log">
+          <p>The log records each decision when the action changes (and every 30 minutes as a heartbeat), with every input: the price used, CoinGecko price, σ, liquidity grade and multiplier, funding, MMR and its source, margin, size, entry, and on-chain collateral. With those you can recompute health and odds by hand. Each top-up stores its four steps with explorer links. The log is public and read-only at <Mono>GET /api/log/{"{wallet}"}</Mono>.</p>
+        </Section>
+
+        <Section id="revoke" title="How to revoke" icon="x-circle">
+          <NumberedSteps
+            steps={[
+              { title: "Open Guard", body: "In the app, go to Guard → Access." },
+              { title: "Revoke", body: "Sign one transaction that sets your Velocity delegate back to none." },
+              { title: "Done", body: "From the next block the program rejects any deposit Kedge sends. Your positions and collateral don't change. You can also pause the guard (no spending, still logging) without revoking." },
+            ]}
+          />
+        </Section>
+
+        <Section id="real" title="What's real, what's simulated" icon="eye">
+          <div className="scrollbar-none -mx-1 overflow-x-auto px-1">
+            <table className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="text-left text-[12px] text-muted">
+                  <th className="pb-2 font-normal">Piece</th>
+                  <th className="pb-2 font-normal">Status</th>
+                  <th className="pb-2 font-normal">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="[&_td]:border-t [&_td]:border-ink/[0.05] [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top">
+                <Row a="CoinGecko data" s="real" d="Live Pro API, cached server-side." />
+                <Row a="Velocity account, collateral, delegate" s="real" d="Solana devnet, your wallet signs." />
+                <Row a="Top-ups (NEAR → Tidepool → Solana → Velocity)" s="real" d="Testnet transactions, linked in the log." />
+                <Row a="Positions" s="paper" d={<>Opened at the live CoinGecko price, margined by your real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale (<a className="underline" href={tx(PROOFS.staleOracle)} target="_blank" rel="noreferrer">proof</a>).</>} />
+                <Row a="Shadow price" s="simulated" d="Optional shift of the price the keeper sees, to rehearse a dump. Labelled wherever it's on." />
+                <Row a="Replay a crash" s="simulated prices" d="Historical CoinGecko candles; top-ups can be real or simulated and are labelled." />
+                <Row a="Phoenix watch" s="real, read-only" d="Mainnet, public API, nothing signed." />
+                <Row a="Source-chain allowance" s="custodial on testnet" d="One Kedge reserve; caps enforced by the keeper. See above." />
+              </tbody>
+            </table>
+          </div>
+        </Section>
+
+        <Section id="agents" title="Use it as an agent" icon="plug">
+          <p>Everything the UI shows comes from a small JSON API. No key needed to read.</p>
+          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://<host>/api/status            # keeper, reserve, Velocity oracle age
+curl -s https://<host>/api/markets           # CoinGecko signals per market
+curl -s https://<host>/api/account/<wallet>  # collateral, delegate, positions, live decision
+curl -s https://<host>/api/log/<wallet>      # decisions with inputs, top-ups with receipts
+curl -s -X POST https://<host>/api/replay -H 'content-type: application/json' \\
+  -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
+          <p className="text-[13px] text-muted">Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
+        </Section>
+      </article>
+    </div>
+  );
+}
+
+function Section({ id, title, icon, children }: { id: string; title: string; icon: IconName; children: ReactNode }) {
+  return (
+    <section id={id} className="panel scroll-mt-24 space-y-4 rounded-[24px] p-5 text-[14px] leading-[22px] text-ink/80 sm:p-6">
+      <h2 className="flex items-center gap-2 text-[21px] tracking-[-0.035em] text-ink">
+        <Icon name={icon} size={20} className="text-ink/55" /> {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+const Mono = ({ children }: { children: ReactNode }) => <code className="rounded bg-well px-1 py-0.5 font-mono text-[12px] break-all">{children}</code>;
+const Note = ({ children }: { children: ReactNode }) => <div className="rounded-2xl bg-well px-4 py-3 text-[13px] leading-5 text-ink/70">{children}</div>;
+function Can({ ok, items }: { ok?: boolean; items: string[] }) {
+  return (
+    <div className={`rounded-2xl p-4 ring-1 ring-inset ${ok ? "bg-up/[0.06] ring-up/20" : "bg-down/[0.05] ring-down/20"}`}>
+      <div className="mb-2 flex items-center gap-1.5 text-[14px] text-ink">
+        <Icon name={ok ? "check-circle" : "x-circle"} size={17} className={ok ? "text-up" : "text-down"} /> The keeper {ok ? "can" : "can't"}
+      </div>
+      <ul className="space-y-1.5 text-[13px] leading-[19px]">
+        {items.map((i) => <li key={i}>{i}</li>)}
+      </ul>
+    </div>
+  );
+}
+function Box({ title, icon, tone, children }: { title: string; icon: IconName; tone?: "warn"; children: ReactNode }) {
+  return (
+    <div className={`rounded-2xl p-4 ring-1 ring-inset ${tone === "warn" ? "bg-tail/[0.08] ring-tail/25" : "bg-well ring-ink/[0.05]"}`}>
+      <div className="mb-1.5 flex items-center gap-1.5 text-[14px] text-ink"><Icon name={icon} size={16} /> {title}</div>
+      <div className="text-[13px] leading-[19px]">{children}</div>
+    </div>
+  );
+}
+function Proof({ items }: { items: { label: string; sig: string }[] }) {
+  return (
+    <div className="grid gap-2 md:grid-cols-2">
+      {items.map((p) => (
+        <a key={p.sig} href={tx(p.sig)} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-2xl bg-well px-4 py-3 hover:bg-well-2">
+          <Icon name="check-circle" size={18} className="text-sky-ink" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] text-ink">{p.label}</span>
+            <span className="block truncate font-mono text-[11.5px] text-muted">{p.sig.slice(0, 6)}…{p.sig.slice(-6)}</span>
+          </span>
+          <Icon name="external" size={14} className="text-ink/40" />
+        </a>
+      ))}
+    </div>
+  );
+}
+function Row({ a, s, d }: { a: string; s: string; d: ReactNode }) {
+  const tone = s.startsWith("real") ? "bg-up/10 text-up" : s === "paper" || s.startsWith("custodial") ? "bg-tail/15 text-tail-ink" : "bg-sky/25 text-sky-ink";
+  return (
+    <tr>
+      <td className="text-ink">{a}</td>
+      <td><span className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] whitespace-nowrap ${tone}`}>{s}</span></td>
+      <td className="text-ink/70">{d}</td>
+    </tr>
+  );
+}

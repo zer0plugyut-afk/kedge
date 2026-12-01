@@ -1,0 +1,46 @@
+# Kedge
+
+> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain: test USDC on NEAR testnet → Tidepool (NEAR Intents testnet) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
+
+Live: {{HOST}}
+Docs (human): {{HOST}}/app/docs
+Agent guide: {{HOST}}/AGENTS.md is in the repo; this file is the short version.
+
+## What's real vs simulated
+- Real: CoinGecko data, Velocity devnet account/collateral/delegate, every top-up hop (NEAR tx, Tidepool settlement, Solana payout, Velocity deposit).
+- Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
+- Simulated on request, always labelled: shadow price (shifts the price the keeper sees), crash replays (historical 5-minute CoinGecko candles).
+
+## Read (no auth, JSON)
+- GET /api/status — keeper heartbeat, NEAR reserve balance, keeper wallet, Velocity oracle age, recent top-ups with receipts
+- GET /api/markets — per market: price, 24h change, sigma, 1h vol, liquidity grade and pools, DEX gap, funding, MMR, max leverage
+- GET /api/candles?market=FARTCOIN — 5-minute pool candles
+- GET /api/account/{wallet} — Velocity account, collateral, delegate, guard, positions with the live decision and every input
+- GET /api/log/{wallet}?limit=50 — decisions with inputs; top-ups with four steps and explorer links
+- GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60 — guarded vs unguarded over hourly CoinGecko history
+- GET /api/replay — crash scenarios and the running replay
+- GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko
+
+## Write
+- POST /api/faucet {wallet, sol:true} — 1,000 dUSDT + up to 0.05 devnet SOL, once per wallet per 12 h
+- POST /api/tx/setup {wallet, deposit} — unsigned v0 tx (base64): create Velocity account, mint + deposit dUSDT, set Kedge as delegate
+- POST /api/tx/delegate {wallet, revoke?} · POST /api/tx/deposit {wallet, amount} — unsigned txs
+- POST /api/tx/send {wallet, kind: setup|delegate|revoke|deposit, tx} — relay a wallet-signed tx (fee payer must be the wallet)
+- POST /api/guard {message, signature} — signed message, action save-guard
+- POST /api/positions {message, signature} — signed message, action open-position {market, side, leverage, margin} or close-position {id}
+- POST /api/replay {scenario: "fartcoin-2025-10-10" | "sol-2025-10-10", real: false}
+
+Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16–64 hex chars, single use; issued within 5 minutes):
+
+    Kedge (Solana devnet) asks you to sign this to save your guard settings.
+    It moves no funds and costs nothing.
+
+    Action: save-guard
+    Wallet: <base58 pubkey>
+    Payload: <compact JSON>
+    Nonce: <hex>
+    Issued: <ISO time>
+
+Verbs: save-guard → "save your guard settings", open-position → "open a paper position", close-position → "close a paper position".
+
+A working script that does all of this with a throwaway wallet: scripts/agent-demo.mjs in the repo (`KEDGE_URL={{HOST}} node scripts/agent-demo.mjs`).

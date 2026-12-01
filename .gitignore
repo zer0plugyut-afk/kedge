@@ -1,0 +1,10 @@
+node_modules
+.next
+.secrets
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+data
+agent-wallet.json
+scratch
