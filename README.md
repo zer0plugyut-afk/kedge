@@ -4,7 +4,7 @@
 
 **Long-tail perps liquidate in minutes. Kedge gets margin there first.**
 
-A liquidation guard for memecoin and new-listing perps on Solana. Kedge reads CoinGecko price, volatility and Solana pool depth every 15 seconds; when the odds of liquidation climb, it pulls USDC from another chain through Tidepool (NEAR Intents) and lands it as margin in your Velocity account, acting as a deposit-only delegate. Testnet only.
+A liquidation guard for memecoin and new-listing perps on Solana. Kedge reads CoinGecko price, volatility and Solana pool depth every 15 seconds; when the odds of liquidation climb, it pulls USDC from another chain through NEAR Intents and lands it as margin in your Velocity account, acting as a deposit-only delegate. On testnet that top-up runs on [Tidepool](https://www.usetidepool.tech), a free testnet version of NEAR Intents.
 
 - **Live app:** https://kedge-production.up.railway.app
 - **Docs (how it works, what's simulated):** https://kedge-production.up.railway.app/app/docs
@@ -46,7 +46,7 @@ The long tail is where perps are most dangerous: thin pools, 10–30% candles, o
 | | |
 | --- | --- |
 | **Guard** | Every 15 s: health, liquidation price, and the odds of touching it within your horizon. Tops up when health < trigger or odds > limit, sized to restore your target health and halve the odds, within your caps. |
-| **Top up cross-chain** | NEAR testnet USDC → Tidepool → Solana devnet dUSDT → Velocity deposit, ~30–60 s, four receipts. |
+| **Top up cross-chain** | Built for NEAR Intents. On testnet: NEAR USDC → [Tidepool](https://www.usetidepool.tech) → Solana devnet dUSDT → Velocity deposit, ~30–60 s, four receipts. |
 | **Decision log** | Every decision with all its inputs; every top-up with its transactions. |
 | **Replay a crash** | Historical 5-minute CoinGecko pool candles through the same engine; optional real top-ups during the replay. |
 | **Backtest** | 60 days of hourly CoinGecko history: liquidations with and without the guard, spend per save, false alarms. |
@@ -69,11 +69,13 @@ All calls go through `src/server/coingecko.ts` (Pro API, `x-cg-pro-api-key`, ser
 
 - **Velocity** (a Drift v2 fork on Solana devnet, program `vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P`) holds the user's account and dUSDT collateral. Setup is one v0 transaction built by the server and signed by the wallet: create ATA, mint dUSDT from Velocity's faucet, initialize the user account, deposit, and set Kedge's keeper as **delegate**.
 - The keeper deposits top-ups with Velocity's delegate-authorized `deposit`. The program refuses a delegate's withdrawals.
-- Tidepool pays out on Solana devnet (dUSDT to the keeper), which the keeper deposits in the next transaction.
+- The top-up is built for NEAR Intents. On testnet it runs on [Tidepool](https://www.usetidepool.tech), a free testnet version of NEAR Intents, which pays dUSDT on Solana devnet to the keeper; the keeper deposits it in the next transaction.
 - Wallets: Solana Wallet Standard (Phantom, Solflare, Backpack). The browser never touches an RPC; the server builds unsigned transactions and relays signed ones.
 - Phoenix (mainnet) is read through its public API for the Phoenix watch page and for long-tail margin specs.
 
 ## The cross-chain top-up
+
+Built for NEAR Intents. On testnet the swap runs on [Tidepool](https://www.usetidepool.tech), a free testnet version of NEAR Intents.
 
 ```
 CoinGecko ──► keeper decides ──► Tidepool quote ──► NEAR testnet: reserve pays USDC to the deposit address
@@ -147,4 +149,4 @@ Needs Node 24. The NEAR reserve needs Tidepool test USDC (`usdc.tidepool-sandbox
 
 ## Attribution
 
-Data by [CoinGecko API](https://www.coingecko.com/en/api). Cross-chain swaps by [Tidepool](https://www.usetidepool.tech) (NEAR Intents testnet). Perps on [Velocity](https://docs.velocity.exchange) devnet; Phoenix data from Phoenix's public API. Not financial advice.
+Data by [CoinGecko API](https://www.coingecko.com/en/api). Cross-chain top-ups are built for NEAR Intents and, on testnet, run on [Tidepool](https://www.usetidepool.tech), a free testnet version of NEAR Intents. Perps on [Velocity](https://docs.velocity.exchange) devnet; Phoenix data from Phoenix's public API. Not financial advice.

@@ -12,7 +12,7 @@ const THEME = `try{var q=new URLSearchParams(location.search).get("theme");if(q)
 const URL_BASE = process.env.PUBLIC_URL || "https://kedge.up.railway.app";
 const TITLE = "Kedge: a liquidation guard for long-tail Solana perps";
 const DESCRIPTION =
-  "Kedge watches your perp with CoinGecko price, volatility, funding and Orca/Meteora/Raydium pool data, and tops up margin cross-chain through NEAR Intents (Tidepool) before liquidation. The keeper is a deposit-only delegate: it can add margin, never withdraw.";
+  "Kedge watches your perp with CoinGecko price, volatility, funding and Orca/Meteora/Raydium pool data, and tops up margin cross-chain through NEAR Intents before liquidation. On testnet that top-up runs on Tidepool, a free testnet version of NEAR Intents. The keeper is a deposit-only delegate: it can add margin, never withdraw.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(URL_BASE),

@@ -4,7 +4,7 @@ import { FlowDiagram, NumberedSteps } from "@/components/diagram";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { PROOFS, VELOCITY_PROGRAM, DEMO_VELOCITY_USER } from "@/lib/proofs";
 
-export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: delegate access, capped allowance, how the keeper decides, the Tidepool top-up, receipts, revoking, and what's simulated." };
+export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: delegate access, capped allowance, how the keeper decides, the NEAR Intents top-up (Tidepool on testnet), receipts, revoking, and what's simulated." };
 
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
@@ -47,7 +47,7 @@ export default function Docs() {
             nodes={[
               { icon: "pulse", title: "CoinGecko signals", sub: "price, 5-min volatility, Orca / Meteora / Raydium pools, Phoenix funding", tone: "sky" },
               { icon: "robot", title: "Keeper decides", sub: "health, liquidation odds, your caps", tone: "ink" },
-              { icon: "bridge", title: "Tidepool swap", sub: "USDC on NEAR testnet → dUSDT on Solana devnet" },
+              { icon: "bridge", title: "NEAR Intents", sub: "on testnet: Tidepool, USDC on NEAR → dUSDT on Solana" },
               { icon: "coins", title: "Keeper receives", sub: "dUSDT lands in the keeper's Solana wallet" },
               { icon: "shield", title: "Margin lands", sub: "deposited into your Velocity account as delegate", tone: "tail" },
             ]}
@@ -127,9 +127,10 @@ export default function Docs() {
         </Section>
 
         <Section id="topup" title="The cross-chain top-up" icon="bridge">
+          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents.</p>
           <NumberedSteps
             steps={[
-              { title: "Quote", body: <>Kedge asks Tidepool (a NEAR Intents / 1Click testnet) for an exact-input quote: test USDC on NEAR → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
+              { title: "Quote", body: <>Kedge asks Tidepool, a free testnet version of NEAR Intents, for an exact-input quote: test USDC on NEAR → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
               { title: "Pay", body: <>The NEAR reserve sends the USDC to the quote's one-time deposit address (storage registration + <Mono>ft_transfer</Mono> in one transaction). Receipt: NEAR transaction.</> },
               { title: "Settle", body: <>Tidepool's solver fills the intent on NEAR and pays dUSDT on Solana devnet. Receipts: the NEAR settlement and the Solana payout.</> },
               { title: "Deposit", body: <>The keeper deposits exactly what arrived into your Velocity account, as delegate. Receipt: Solana transaction. Your collateral goes up on chain; the position's margin goes up by the same amount.</> },

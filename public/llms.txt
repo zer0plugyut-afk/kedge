@@ -1,6 +1,6 @@
 # Kedge
 
-> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain: test USDC on NEAR testnet → Tidepool (NEAR Intents testnet) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
+> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
 
 Live: https://kedge-production.up.railway.app
 Docs (human): https://kedge-production.up.railway.app/app/docs

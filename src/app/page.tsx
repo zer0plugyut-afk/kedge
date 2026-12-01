@@ -50,7 +50,7 @@ export default function Landing() {
               Long-tail perps liquidate in minutes. <span className="text-ink/40">Kedge gets margin there first.</span>
             </h1>
             <p className="mt-5 max-w-[52ch] text-[16.5px] leading-[25px] text-ink/65">
-              A liquidation guard for memecoin and new-listing perps. It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through Tidepool and lands it as margin, as a deposit-only delegate.
+              A liquidation guard for memecoin and new-listing perps. It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Button href="/app" variant="primary" size="lg" icon="play">See the live demo</Button>
@@ -95,18 +95,16 @@ export default function Landing() {
         {/* How */}
         <Block id="how" kicker="How it works" title="Signals in, margin out, receipts for every hop.">
           <ol className="grid gap-3 md:grid-cols-4">
-            {(
-              [
-                ["pulse", "CoinGecko signals", "Price, 5-minute volatility, pool depth on Orca / Meteora / Raydium, and Phoenix funding, read once per market and shared."],
-                ["gauge", "Odds, not just health", "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools."],
-                ["bridge", "Tidepool top-up", "USDC on NEAR testnet is swapped through Tidepool (NEAR Intents) to dUSDT on Solana devnet, in about a minute."],
-                ["shield", "Margin lands", "The keeper deposits it into your Velocity account as delegate. Health goes back to your target."],
-              ] as [IconName | "gauge", string, string][]
-            ).map(([icon, title, body], i) => (
-              <li key={title} className="panel relative rounded-[22px] p-5">
+            {([
+              { icon: "pulse" as const, title: "CoinGecko signals", body: "Price, 5-minute volatility, pool depth on Orca / Meteora / Raydium, and Phoenix funding, read once per market and shared." },
+              { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
+              { icon: "bridge" as const, title: "NEAR Intents top-up", body: <>Built for NEAR Intents. On testnet the swap runs on <TidepoolLink />, a free testnet version of the protocol: USDC on NEAR → dUSDT on Solana, in about a minute.</> },
+              { icon: "shield" as const, title: "Margin lands", body: "The keeper deposits it into your Velocity account as delegate. Health goes back to your target." },
+            ]).map(({ icon, title, body }, i) => (
+              <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">
                 <div className="flex items-center justify-between">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-on-ink">
-                    <Icon name={icon === "gauge" ? "overview" : icon} size={20} />
+                    <Icon name={icon} size={20} />
                   </span>
                   <span className="text-[13px] text-muted tabular-nums">0{i + 1}</span>
                 </div>
@@ -177,7 +175,7 @@ export default function Landing() {
           <Brand size={22} text="text-[17px]" />
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             <span>Data by <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a></span>
-            <a className="hover:text-ink" href="https://usetidepool.tech" target="_blank" rel="noreferrer">Tidepool</a>
+            <span>NEAR Intents on testnet via <TidepoolLink className="text-inherit" /></span>
             <a className="hover:text-ink" href="/llms.txt">llms.txt</a>
             <span>Testnet only. Not financial advice.</span>
           </div>
@@ -265,5 +263,15 @@ function MarketCard({ m }: { m: MarketRow }) {
         <dd className="text-right tabular-nums">{g ? `${g.maxLeverage}×` : "–"}</dd>
       </dl>
     </Link>
+  );
+}
+
+const TIDEPOOL_URL = "https://www.usetidepool.tech";
+/** Every visible "Tidepool" mention on the landing page links here. */
+function TidepoolLink({ className = "" }: { className?: string }) {
+  return (
+    <a href={TIDEPOOL_URL} target="_blank" rel="noopener" className={`underline decoration-ink/25 underline-offset-[3px] hover:text-ink hover:decoration-ink/50 ${className}`}>
+      Tidepool
+    </a>
   );
 }
