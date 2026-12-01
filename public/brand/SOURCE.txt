@@ -1,4 +1,11 @@
 Official CoinGecko logos from https://brand.coingecko.com/resources/brand-kit (CG-GT Logos.zip) and the combination-mark page. Do not recolor.
 
+Lockups used in the product (tight 1000×219 SVGs, transparent, no preview frame):
+  coingecko-lockup-light.svg  = CG-Lockup-2.svg  (colour gecko, #0D1217 wordmark; light backgrounds)
+  coingecko-lockup-dark.svg   = CG-Lockup.svg    (colour gecko, white wordmark; dark backgrounds)
+  coingecko-lockup.svg        = same as the dark lockup (kept for older links)
+
+coingecko-combo-light.png and coingecko-combo-dark.png are official combination-mark previews with a large padded background. Do not use them inline; at small height they collapse to a sliver and the dark preview paints a black box behind the mark.
+
 Velocity marks from https://docs.velocity.exchange/assets/ (official docs site).
 Phoenix mark from https://www.phoenix.trade/img/phoenix-mark-orange-sm.svg and /icon.png.

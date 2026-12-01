@@ -50,8 +50,8 @@ export default function CoinGeckoDataPage() {
             <tbody>
               {(d?.endpoints ?? []).map((e) => (
                 <tr key={e.family} className="border-t border-ink/[0.05] align-top">
-                  <td className="py-3 pr-3">
-                    <code className="break-all rounded bg-well px-1 py-0.5 font-mono text-[11.5px]">{e.path}</code>
+                  <td className="min-w-[16rem] py-3 pr-3">
+                    <EndpointPath path={e.path} />
                     {e.stats && !e.stats.lastOk && <div className="mt-1 text-[12px] text-down">last call {e.stats.lastStatus}</div>}
                   </td>
                   <td className="py-3 pr-3 text-ink/75">{e.usedFor}</td>
@@ -107,5 +107,15 @@ export default function CoinGeckoDataPage() {
         <span className="text-muted">Agents: see <Link href="/llms.txt" className="underline">llms.txt</Link>.</span>
       </div>
     </>
+  );
+}
+
+/** Monospace path that wraps at / or ?, never mid-token. Full path in the tooltip. */
+function EndpointPath({ path }: { path: string }) {
+  const parts = path.split(/([/?])/);
+  return (
+    <code title={path} className="inline-block max-w-full rounded bg-well px-1.5 py-0.5 font-mono text-[11.5px] leading-[16px] break-normal whitespace-normal">
+      {parts.map((part, i) => (part === "/" || part === "?" ? <span key={i}>{part}<wbr /></span> : <span key={i}>{part}</span>))}
+    </code>
   );
 }

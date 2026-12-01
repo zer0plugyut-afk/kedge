@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { CoinGeckoMark } from "./coingecko-mark";
-import { Icon } from "./ui/icons";
 import { useMarkets } from "@/lib/api";
 import { compactUsd, pct, price } from "@/lib/format";
 import type { MarketRow } from "@/lib/types";
@@ -45,28 +44,21 @@ export function MarketRead({ marketId = "FARTCOIN" }: { marketId?: string }) {
       <p className="mb-5 max-w-[72ch] text-[15px] leading-[22px] text-ink/75">
         This is not just a price read. CoinGecko's aggregate USD price is compared with each Orca, Meteora and Raydium pool from the onchain endpoints; pool depth and 15-minute trade flow scale volatility from OHLC history; Phoenix funding is added as a carrying cost. Every number below is from this cycle and feeds <span className="font-mono text-[13px]">decide()</span>.
       </p>
-      <div className="mb-5 overflow-x-auto">
-        <ol className="flex min-w-[720px] items-stretch gap-2">
-          {STEPS.map((s, i) => (
-            <li key={s.endpoint} className="flex min-w-0 flex-1 items-stretch gap-2">
-              <div className="panel flex-1 rounded-[20px] p-3.5">
-                <div className="text-[11px] font-mono text-muted">{s.endpoint}</div>
-                <div className="mt-1 text-[14.5px] tracking-[-0.02em]">{s.title}</div>
-                <div className="mt-1 text-[12.5px] leading-[17px] tabular-nums text-ink/80">{m ? s.read(m) : "Loading…"}</div>
-                <div className="mt-2 text-[11.5px] leading-4 text-muted">→ {s.into}</div>
-              </div>
-              {i < STEPS.length - 1 && <span className="hidden shrink-0 self-center text-ink/30 sm:block"><Icon name="arrow-right" size={16} /></span>}
-            </li>
-          ))}
-          <li className="flex w-[9.5rem] shrink-0 items-center">
-            <div className="rounded-[20px] bg-ink px-4 py-3 text-on-ink">
-              <div className="text-[11px] font-mono opacity-70">decide()</div>
-              <div className="mt-1 text-[15px]">hold / warn / top up</div>
-              <div className="mt-1 text-[11.5px] opacity-70">Odds, health, caps</div>
-            </div>
+      <ol className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {STEPS.map((s) => (
+          <li key={s.endpoint} className="panel min-w-0 rounded-[20px] p-3.5">
+            <div className="font-mono text-[11px] break-normal text-muted">{s.endpoint}</div>
+            <div className="mt-1 text-[14.5px] tracking-[-0.02em]">{s.title}</div>
+            <div className="mt-1 text-[12.5px] leading-[17px] tabular-nums text-ink/80">{m ? s.read(m) : "Loading…"}</div>
+            <div className="mt-2 text-[11.5px] leading-4 text-muted">→ {s.into}</div>
           </li>
-        </ol>
-      </div>
+        ))}
+        <li className="min-w-0 rounded-[20px] bg-ink px-4 py-3.5 text-on-ink">
+          <div className="font-mono text-[11px] opacity-70">decide()</div>
+          <div className="mt-1 text-[15px]">hold / warn / top up</div>
+          <div className="mt-1 text-[11.5px] leading-5 opacity-70">Odds, health, caps</div>
+        </li>
+      </ol>
       {m?.signals?.dexGap?.pools?.length ? (
         <div className="panel rounded-[22px] p-4">
           <div className="mb-2 text-[14px]">{m.id}: CoinGecko aggregate {price(m.signals.price)} vs individual DEX pools</div>

@@ -11,7 +11,6 @@ import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/componen
 import { api } from "@/lib/api";
 import { pct, price, usd } from "@/lib/format";
 import { useKedgeWallet } from "@/lib/solana-client";
-import { useNetwork } from "@/components/network-mode";
 
 type Sample = { venue: string; wallet: string; note: string };
 type Decision = {
@@ -48,7 +47,6 @@ type Sim = {
 };
 
 export default function MainnetPage() {
-  const { mode } = useNetwork();
   const wallet = useKedgeWallet();
   const [input, setInput] = useState("");
   const [trader, setTrader] = useState("");
@@ -68,9 +66,6 @@ export default function MainnetPage() {
         title="Mainnet dry run"
         sub="Read live Phoenix and Velocity mainnet positions, run the same CoinGecko decide() engine, and fetch a real NEAR Intents 1Click quote with dry: true. Nothing is signed, sent, or spent."
       />
-      {mode !== "mainnet" && (
-        <StatusNote tone="warn" className="mb-4">The Testnet/Mainnet switch in the top bar is still on Testnet. You can run this dry-run anyway; it never spends funds.</StatusNote>
-      )}
       <div className="mb-5 flex flex-wrap items-center gap-4">
         <PhoenixMark />
         <VelocityMark />

@@ -10,7 +10,7 @@ Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and you
 
 Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_source=kedge&utm_medium=referral).
 
-<p><img src="public/brand/coingecko-lockup.svg" alt="CoinGecko" height="22"></p>
+<p><img src="public/brand/coingecko-lockup-light.svg" alt="CoinGecko" height="22"></p>
 
 ## Contents
 

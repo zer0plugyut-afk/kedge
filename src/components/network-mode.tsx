@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { NETWORK_KEY, type NetworkMode } from "@/lib/network";
 import { Segmented } from "./ui/ui";
@@ -12,6 +12,11 @@ export const useNetwork = () => useContext(Ctx);
 export function NetworkProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<NetworkMode>("testnet");
   const [ready, setReady] = useState(false);
+  const path = usePathname();
+  const setMode = useCallback((m: NetworkMode) => {
+    setModeState(m);
+    try { localStorage.setItem(NETWORK_KEY, m); } catch { /* ignore */ }
+  }, []);
   useEffect(() => {
     try {
       const v = localStorage.getItem(NETWORK_KEY);
@@ -19,10 +24,11 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
     } catch { /* ignore */ }
     setReady(true);
   }, []);
-  const setMode = (m: NetworkMode) => {
-    setModeState(m);
-    try { localStorage.setItem(NETWORK_KEY, m); } catch { /* ignore */ }
-  };
+  // Visiting /app/mainnet is a request to work in Mainnet dry-run mode.
+  useEffect(() => {
+    if (!ready) return;
+    if (path === "/app/mainnet" && mode !== "mainnet") setMode("mainnet");
+  }, [path, ready, mode, setMode]);
   return <Ctx.Provider value={{ mode: ready ? mode : "testnet", setMode }}>{children}</Ctx.Provider>;
 }
 
