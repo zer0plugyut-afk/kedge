@@ -6,9 +6,9 @@
 
 A liquidation guard for memecoin and new-listing perps on Solana. Kedge reads CoinGecko price, volatility and Solana pool depth every 15 seconds; when the odds of liquidation climb, it pulls USDC from another chain through Tidepool (NEAR Intents) and lands it as margin in your Velocity account, acting as a deposit-only delegate. Testnet only.
 
-- **Live app:** {{HOST}}
-- **Docs (how it works, what's simulated):** {{HOST}}/app/docs
-- **For agents:** [AGENTS.md](AGENTS.md) · [{{HOST}}/llms.txt]({{HOST}}/llms.txt)
+- **Live app:** https://kedge-production.up.railway.app
+- **Docs (how it works, what's simulated):** https://kedge-production.up.railway.app/app/docs
+- **For agents:** [AGENTS.md](AGENTS.md) · [https://kedge-production.up.railway.app/llms.txt](https://kedge-production.up.railway.app/llms.txt)
 
 ## Contents
 
@@ -28,12 +28,12 @@ A liquidation guard for memecoin and new-listing perps on Solana. Kedge reads Co
 
 ## Quick start
 
-1. Open {{HOST}}. You land on the **public demo account**: a real Velocity devnet account with Kedge as its delegate and a guarded FARTCOIN long.
+1. Open https://kedge-production.up.railway.app. You land on the **public demo account**: a real Velocity devnet account with Kedge as its delegate and a guarded FARTCOIN long.
 2. **Replay a crash** (sidebar): the 10 Oct 2025 FARTCOIN and SOL crashes on real 5-minute CoinGecko pool candles, unguarded vs guarded, side by side.
 3. **Connect** Phantom or Solflare (devnet) → **Faucet** → **Set up guard** (one transaction: account, deposit, delegate) → **Open position**.
 4. Read every decision and receipt in the **Decision log**.
 
-Or as an agent, no browser: `KEDGE_URL={{HOST}} node scripts/agent-demo.mjs` ([details](AGENTS.md#try-it-as-an-agent)).
+Or as an agent, no browser: `KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-demo.mjs` ([details](AGENTS.md#try-it-as-an-agent)).
 
 ## Hackathon
 

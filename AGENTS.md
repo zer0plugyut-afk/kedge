@@ -4,12 +4,12 @@ Two audiences: agents that want to **use** Kedge through its API, and agents tha
 
 ## Try it as an agent
 
-Kedge is fully usable over HTTP. Every page in the app is built from these endpoints. Base URL: `{{HOST}}` (or `http://localhost:3000` locally).
+Kedge is fully usable over HTTP. Every page in the app is built from these endpoints. Base URL: `https://kedge-production.up.railway.app` (or `http://localhost:3000` locally).
 
 ### 1. Read the world (no auth)
 
 ```bash
-H={{HOST}}
+H=https://kedge-production.up.railway.app
 curl -s $H/api/status | jq '{keeper: .keeper.cycles, reserve: .treasury.reserveUsdc, oracleAgeHours: .velocity.markets[0].oracleAgeHours}'
 curl -s $H/api/markets | jq '.markets[] | {id, price: .signals.price, vol1h: .signals.vol1hPct, grade: .signals.liquidity.grade, mmr: .signals.mmr}'
 curl -s "$H/api/backtest?market=FARTCOIN&side=long&leverage=5&days=60" | jq '{liquidatedUnguarded, liquidatedGuarded, saved, spent}'
@@ -44,7 +44,7 @@ It calls, in order:
 
 To see a real cross-chain top-up on your own account, save the guard again with `shadowPct: -29` (the keeper then sees the price 29% lower; labelled "shadow" everywhere). Within ~15 s the keeper decides `top_up`, and in ~30–60 s the log shows four receipts: Tidepool quote, NEAR payment, settlement + Solana payout, Velocity deposit. Set `shadowPct` back to 0 afterwards.
 
-Signed-message format and the full endpoint list: [`public/llms.txt`]({{HOST}}/llms.txt).
+Signed-message format and the full endpoint list: [`public/llms.txt`](https://kedge-production.up.railway.app/llms.txt).
 
 ## Working on this repo
 

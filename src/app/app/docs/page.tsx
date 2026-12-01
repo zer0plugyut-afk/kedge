@@ -178,11 +178,11 @@ export default function Docs() {
 
         <Section id="agents" title="Use it as an agent" icon="plug">
           <p>Everything the UI shows comes from a small JSON API. No key needed to read.</p>
-          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://<host>/api/status            # keeper, reserve, Velocity oracle age
-curl -s https://<host>/api/markets           # CoinGecko signals per market
-curl -s https://<host>/api/account/<wallet>  # collateral, delegate, positions, live decision
-curl -s https://<host>/api/log/<wallet>      # decisions with inputs, top-ups with receipts
-curl -s -X POST https://<host>/api/replay -H 'content-type: application/json' \\
+          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://kedge-production.up.railway.app/api/status            # keeper, reserve, Velocity oracle age
+curl -s https://kedge-production.up.railway.app/api/markets           # CoinGecko signals per market
+curl -s https://kedge-production.up.railway.app/api/account/<wallet>  # collateral, delegate, positions, live decision
+curl -s https://kedge-production.up.railway.app/api/log/<wallet>      # decisions with inputs, top-ups with receipts
+curl -s -X POST https://kedge-production.up.railway.app/api/replay -H 'content-type: application/json' \\
   -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
           <p className="text-[13px] text-muted">Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
         </Section>

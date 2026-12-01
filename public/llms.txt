@@ -2,9 +2,9 @@
 
 > Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain: test USDC on NEAR testnet → Tidepool (NEAR Intents testnet) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
 
-Live: {{HOST}}
-Docs (human): {{HOST}}/app/docs
-Agent guide: {{HOST}}/AGENTS.md is in the repo; this file is the short version.
+Live: https://kedge-production.up.railway.app
+Docs (human): https://kedge-production.up.railway.app/app/docs
+Agent guide: https://kedge-production.up.railway.app/AGENTS.md is in the repo; this file is the short version.
 
 ## What's real vs simulated
 - Real: CoinGecko data, Velocity devnet account/collateral/delegate, every top-up hop (NEAR tx, Tidepool settlement, Solana payout, Velocity deposit).
@@ -43,4 +43,4 @@ Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16�
 
 Verbs: save-guard → "save your guard settings", open-position → "open a paper position", close-position → "close a paper position".
 
-A working script that does all of this with a throwaway wallet: scripts/agent-demo.mjs in the repo (`KEDGE_URL={{HOST}} node scripts/agent-demo.mjs`).
+A working script that does all of this with a throwaway wallet: scripts/agent-demo.mjs in the repo (`KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-demo.mjs`).
