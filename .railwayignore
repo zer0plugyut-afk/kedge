@@ -1,5 +1,5 @@
 scratch
-data
+/data
 .env
 .env.local
 agent-wallet.json
