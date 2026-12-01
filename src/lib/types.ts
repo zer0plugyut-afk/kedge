@@ -26,6 +26,7 @@ export type Inputs = {
   liquidityGrade: string | null;
   liquidityMultiplier: number | null;
   fundingPerDay: number | null;
+  tradeFlowNetUsd: number | null;
   mmr: number;
   marginSource: string;
   margin: number;
@@ -78,6 +79,7 @@ export type Signals = {
   fundingRatePct: number | null;
   fundingIntervalSeconds: number;
   openInterestUsd: number | null;
+  tradeFlow: { pool: string; trades: number; windowMin: number; buyUsd: number; sellUsd: number; netUsd: number; largestUsd: number; lastAt: number | null } | null;
   mmr: number;
   maxLeverage: number;
   marginSource: string;

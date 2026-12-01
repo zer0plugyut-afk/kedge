@@ -1,33 +1,62 @@
 # Kedge
 
-> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
+> Liquidation guard for long-tail perps on Solana. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. Testnet only. Data by CoinGecko API.
 
 Live: https://kedge-production.up.railway.app
-Docs (human): https://kedge-production.up.railway.app/app/docs
-Agent guide: https://kedge-production.up.railway.app/AGENTS.md is in the repo; this file is the short version.
+Docs: https://kedge-production.up.railway.app/app/docs
+CoinGecko endpoint map: https://kedge-production.up.railway.app/app/data
+Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
 
 ## What's real vs simulated
-- Real: CoinGecko data, Velocity devnet account/collateral/delegate, every top-up hop (NEAR tx, Tidepool settlement, Solana payout, Velocity deposit).
+- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, every top-up hop (NEAR tx, Tidepool settlement, Solana payout, Velocity deposit).
 - Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
-- Simulated on request, always labelled: shadow price (shifts the price the keeper sees), crash replays (historical 5-minute CoinGecko candles).
+- Simulated on request, always labelled: shadow price, crash-replay prices.
+- POST /api/demo/run is demo output: a narrated historical crash plus real receipts from a past live replay. It does not execute a new top-up (executedLive: false).
 
-## Read (no auth, JSON)
-- GET /api/status — keeper heartbeat, NEAR reserve balance, keeper wallet, Velocity oracle age, recent top-ups with receipts
-- GET /api/markets — per market: price, 24h change, sigma, 1h vol, liquidity grade and pools, DEX gap, funding, MMR, max leverage
-- GET /api/candles?market=FARTCOIN — 5-minute pool candles
-- GET /api/account/{wallet} — Velocity account, collateral, delegate, guard, positions with the live decision and every input
-- GET /api/log/{wallet}?limit=50 — decisions with inputs; top-ups with four steps and explorer links
-- GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60 — guarded vs unguarded over hourly CoinGecko history
-- GET /api/replay — crash scenarios and the running replay
+## Try it as an agent
+
+No auth for reads. Base: https://kedge-production.up.railway.app
+
+    curl -s https://kedge-production.up.railway.app/api/health
+    curl -s https://kedge-production.up.railway.app/api/coingecko
+    curl -s https://kedge-production.up.railway.app/api/coingecko/signals?market=FARTCOIN
+    curl -s "https://kedge-production.up.railway.app/api/coingecko/ohlc?market=SOL&days=max"
+    curl -s https://kedge-production.up.railway.app/api/coingecko/trades?market=FARTCOIN
+    curl -s https://kedge-production.up.railway.app/api/risk/FARTCOIN
+    curl -s -X POST https://kedge-production.up.railway.app/api/demo/run
+    curl -s https://kedge-production.up.railway.app/api/verify
+
+One-shot: `KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-check.mjs`
+Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… node scripts/agent-demo.mjs`
+
+## CoinGecko endpoints (all used, none ornamental)
+- /simple/price — live USD price → health
+- /coins/{id}/market_chart?days=1 — 5-minute σ
+- /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; majors to 2018)
+- /coins/{id}/ohlc and /ohlc/range — longer charts
+- /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier
+- /onchain/networks/solana/pools/{pool}/ohlcv/minute — 5-minute DEX candles, crash replays
+- /onchain/networks/solana/pools/{pool}/trades — 15-minute net flow
+- /derivatives/exchanges/phoenix — funding and open interest
+Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached server-side. WebSocket is not used.
+
+## Other read APIs
+- GET /api/status — keeper, reserve, Velocity oracle age, recent top-ups
+- GET /api/markets — per-market signals (same payload as /api/coingecko/signals)
+- GET /api/candles?market=FARTCOIN&range=24h|30d|1y|max
+- GET /api/account/{wallet} — collateral, delegate, positions, live decision
+- GET /api/log/{wallet}?limit=50 — decisions with inputs; top-ups with receipts
+- GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60
+- GET /api/replay — crash scenarios and any running replay
 - GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko
 
 ## Write
 - POST /api/faucet {wallet, sol:true} — 1,000 dUSDT + up to 0.05 devnet SOL, once per wallet per 12 h
-- POST /api/tx/setup {wallet, deposit} — unsigned v0 tx (base64): create Velocity account, mint + deposit dUSDT, set Kedge as delegate
-- POST /api/tx/delegate {wallet, revoke?} · POST /api/tx/deposit {wallet, amount} — unsigned txs
-- POST /api/tx/send {wallet, kind: setup|delegate|revoke|deposit, tx} — relay a wallet-signed tx (fee payer must be the wallet)
+- POST /api/tx/setup {wallet, deposit} — unsigned v0 tx (base64)
+- POST /api/tx/delegate {wallet, revoke?} · POST /api/tx/deposit {wallet, amount}
+- POST /api/tx/send {wallet, kind: setup|delegate|revoke|deposit, tx} — relay a wallet-signed tx
 - POST /api/guard {message, signature} — signed message, action save-guard
-- POST /api/positions {message, signature} — signed message, action open-position {market, side, leverage, margin} or close-position {id}
+- POST /api/positions {message, signature} — open-position or close-position
 - POST /api/replay {scenario: "fartcoin-2025-10-10" | "sol-2025-10-10", real: false}
 
 Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16–64 hex chars, single use; issued within 5 minutes):
@@ -42,5 +71,3 @@ Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16�
     Issued: <ISO time>
 
 Verbs: save-guard → "save your guard settings", open-position → "open a paper position", close-position → "close a paper position".
-
-A working script that does all of this with a throwaway wallet: scripts/agent-demo.mjs in the repo (`KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-demo.mjs`).

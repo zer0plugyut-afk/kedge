@@ -132,7 +132,7 @@ export default function Landing() {
         </Block>
 
         {/* Live */}
-        <Block id="live" kicker="Live data" title="What the keeper sees right now." aside={<span className="text-[12.5px] text-muted">Data by <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko API</a></span>}>
+        <Block id="live" kicker="Live data" title="What the keeper sees right now." aside={<span className="text-[12.5px] text-muted">Data by <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · <a className="underline" href="/app/data">See which endpoints feed each decision</a></span>}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(markets.data ?? Array.from({ length: 8 }, () => null)).map((m, i) => (m ? <MarketCard key={m.id} m={m} /> : <div key={i} className="panel h-[188px] animate-pulse rounded-[22px]" />))}
           </div>

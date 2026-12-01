@@ -1,6 +1,6 @@
 import "server-only";
 import { MARKETS, marketById, type Market, type MarketId } from "@/lib/markets";
-import { phoenixTickers, prices, recentPrices, solanaPools } from "./coingecko";
+import { phoenixTickers, poolTrades, prices, recentPrices, solanaPools, tradeFlow, type TradeFlow } from "./coingecko";
 import { phoenixSpecs } from "./phoenix";
 import { fundingPerDay, liquidityGrade, sigmaBlend, type Liquidity, type Pool } from "@/lib/risk/engine";
 import { velocityMarkets } from "./velocity";
@@ -22,6 +22,7 @@ export type MarketSignals = {
   fundingRatePct: number | null;
   fundingIntervalSeconds: number;
   openInterestUsd: number | null;
+  tradeFlow: TradeFlow | null;
   mmr: number;
   maxLeverage: number;
   marginSource: string;
@@ -38,8 +39,18 @@ async function one(m: Market, spot: Record<string, { usd: number; change24h: num
   const s = spot[m.coingeckoId];
   const price = (s?.usd ?? NaN) * m.multiplier;
   const sigma = series ? sigmaBlend(series) : null;
-  const liquidity = m.longTail && pools.length ? liquidityGrade(pools) : null;
   const top = pools[0];
+  const trades = top ? await poolTrades(top.address).catch(() => []) : [];
+  const flow = top && trades.length ? tradeFlow(top.address, trades) : null;
+  let liquidity = m.longTail && pools.length ? liquidityGrade(pools) : null;
+  // A burst of sells on the lead pool in 15 minutes is the same kind of risk as a 5% hourly pool move: bump σ.
+  if (liquidity && flow && top && flow.netUsd < 0 && Math.abs(flow.netUsd) >= top.reserveUsd * 0.03) {
+    liquidity = {
+      ...liquidity,
+      multiplier: Math.round((liquidity.multiplier + 0.15) * 100) / 100,
+      note: `${liquidity.note}; lead pool net-sold $${Math.round(Math.abs(flow.netUsd)).toLocaleString("en-US")} in ${flow.windowMin}m`,
+    };
+  }
   const t = tickers[m.phoenix.toUpperCase()];
   const spec = specs.get(m.phoenix);
   const vm = m.velocityIndex !== undefined ? vel?.find((x) => x.index === m.velocityIndex) : undefined;
@@ -56,6 +67,7 @@ async function one(m: Market, spot: Record<string, { usd: number; change24h: num
     fundingRatePct: t?.ratePct ?? null,
     fundingIntervalSeconds: spec?.fundingIntervalSeconds ?? 3600,
     openInterestUsd: t?.openInterestUsd ?? null,
+    tradeFlow: flow,
     mmr: vm?.maintenanceRatio ?? spec?.maintenanceRatio ?? 0.05,
     maxLeverage: vm ? Math.floor(1 / vm.initialRatio) : (spec?.maxLeverage ?? 5),
     marginSource: vm ? `Velocity devnet ${vm.symbol} market account` : spec ? `Phoenix ${m.phoenix} market spec` : "default 5%",

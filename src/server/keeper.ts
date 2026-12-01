@@ -25,6 +25,7 @@ export type DecisionInputs = {
   vol1hPct: number | null;
   liquidityGrade: string | null;
   liquidityMultiplier: number | null;
+  tradeFlowNetUsd: number | null;
   fundingPerDay: number | null;
   mmr: number;
   marginSource: string;
@@ -60,6 +61,7 @@ export function inputsFor(p: PositionRow, s: MarketSignals, price: number, acct:
     vol1hPct: s.vol1hPct,
     liquidityGrade: s.liquidity?.grade ?? null,
     liquidityMultiplier: s.liquidity?.multiplier ?? null,
+    tradeFlowNetUsd: s.tradeFlow?.netUsd ?? null,
     fundingPerDay: funding(p.side, p.size * price, s),
     mmr: s.mmr,
     marginSource: s.marginSource,

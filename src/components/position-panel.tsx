@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useCandles } from "@/lib/api";
 import { ago, num, pct, price, usd } from "@/lib/format";
 import type { Guard, Position, TopUp } from "@/lib/types";
@@ -15,7 +15,8 @@ export function pnlOf(p: Position, at: number) {
 /** One guarded position: CoinGecko candles with entry / trigger / liquidation lines, and the keeper's live decision. */
 export function PositionPanel({ p, guard, topUps = [], compact = false }: { p: Position; guard: Guard; topUps?: TopUp[]; compact?: boolean }) {
   useTick(5000);
-  const candles = useCandles(p.market);
+  const [range, setRange] = useState<"24h" | "30d" | "1y" | "max">("24h");
+  const candles = useCandles(p.market, range);
   const live = p.live;
   const a = live?.assessment;
   const lines = useMemo<PriceLine[]>(
@@ -41,7 +42,14 @@ export function PositionPanel({ p, guard, topUps = [], compact = false }: { p: P
           </Pill>
           {live && <Pill tone={ACTION_TONE[live.decision.action]}>{ACTION_LABEL[live.decision.action]}</Pill>}
           {live?.shadowPct ? <Pill tone="sky" icon="eye">Shadow price {live.shadowPct > 0 ? "+" : ""}{live.shadowPct}%</Pill> : null}
-          <span className="ml-auto truncate">{candles.data ? `${candles.data.pool.name} · ${candles.data.pool.dex} · 5m` : "Loading candles…"}</span>
+          <span className="ml-auto truncate text-right">
+            {candles.data ? (candles.data.pool ? `${candles.data.pool.name} · ${candles.data.pool.dex} · ${candles.data.interval}` : `CoinGecko OHLC · ${candles.data.interval}`) : "Loading candles…"}
+          </span>
+        </div>
+        <div className="mb-2 flex flex-wrap gap-1">
+          {(["24h", "30d", "1y", "max"] as const).map((r) => (
+            <button key={r} type="button" onClick={() => setRange(r)} className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${range === r ? "bg-ink text-on-ink" : "bg-well text-muted hover:text-ink"}`}>{r === "max" ? "max (2018+)" : r}</button>
+          ))}
         </div>
         <div className="rounded-2xl bg-well/60 p-2 ring-1 ring-inset ring-ink/[0.04]">
           {candles.data ? <PriceChart candles={candles.data.candles} lines={lines} markers={markers} height={compact ? 260 : 340} /> : <div style={{ height: compact ? 260 : 340 }} className="animate-pulse rounded-xl bg-ink/[0.03]" />}
@@ -81,6 +89,7 @@ export function PositionPanel({ p, guard, topUps = [], compact = false }: { p: P
                 <span>Liquidity {live.inputs.liquidityGrade ?? "major"}{live.inputs.liquidityMultiplier ? ` (×${live.inputs.liquidityMultiplier})` : ""}</span>
                 <span>Funding/day {usd(live.inputs.fundingPerDay)}</span>
                 <span>MMR {pct(live.inputs.mmr * 100, 2)}</span>
+                {live.inputs.tradeFlowNetUsd != null && <span className="col-span-2">Lead pool 15m net {usd(live.inputs.tradeFlowNetUsd)} {live.inputs.tradeFlowNetUsd < 0 ? "sold" : "bought"}</span>}
               </div>
             </div>
           )}

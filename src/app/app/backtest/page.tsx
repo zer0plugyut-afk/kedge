@@ -35,7 +35,7 @@ export default function BacktestPage() {
     <>
       <PageHead
         title="Backtest"
-        sub="Open the same 100 dUSDT position every 12 hours through CoinGecko's hourly history, hold it 72 hours, and compare: no guard vs Kedge's guard with your caps. Top-ups land one hour after the decision, to model bridging. Hourly closes miss intrabar wicks, so this flatters both sides; the replay uses 5-minute candles."
+        sub="Open the same 100 dUSDT position every 12 hours through CoinGecko market_chart/range (hourly up to 90 days, daily beyond — majors go back to 2018), hold it 72 hours, and compare: no guard vs Kedge. Top-ups land one bar later, to model bridging. Daily/hourly closes miss wicks; the crash replay uses 5-minute pool candles."
       />
       <SectionCard title="Setup" icon="sliders">
         <div className="flex flex-wrap gap-1.5">
@@ -48,7 +48,14 @@ export default function BacktestPage() {
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
           <Field label="Side"><Segmented options={["long", "short"] as const} value={side} onChange={setSide} label="Side" size="md" /></Field>
           <Field label="Leverage"><input className={inputCls} inputMode="decimal" value={lev} onChange={(e) => setLev(e.target.value)} /></Field>
-          <Field label="Days of history"><input className={inputCls} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></Field>
+          <Field label="Days of history">
+            <input className={inputCls} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+            <div className="mt-1.5 flex gap-1">
+              {["60", "365", "2000"].map((d) => (
+                <button key={d} type="button" className={`rounded-full px-2 py-0.5 text-[11.5px] ${days === d ? "bg-ink text-on-ink" : "bg-well text-muted"}`} onClick={() => setDays(d)}>{d === "2000" ? "max ~2018" : `${d}d`}</button>
+              ))}
+            </div>
+          </Field>
           <Field label="Max top-up"><input className={inputCls} inputMode="decimal" value={maxTopUp} onChange={(e) => setMaxTopUp(e.target.value)} /></Field>
           <Field label="Daily cap"><input className={inputCls} inputMode="decimal" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} /></Field>
         </div>

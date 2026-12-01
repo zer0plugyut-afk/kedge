@@ -101,8 +101,10 @@ export default function Docs() {
                 <tr><td>Pool liquidity</td><td><Mono>/onchain/networks/solana/tokens/{"{mint}"}/pools</Mono></td><td>Orca / Meteora / Raydium depth → grade A–D → σ multiplier 1.0–1.6 (+0.15 if a pool moved 5% in an hour)</td></tr>
                 <tr><td>DEX lead</td><td>same pools, top pool price vs aggregate</td><td>Shown as DEX gap; pools often move first</td></tr>
                 <tr><td>Funding</td><td><Mono>/derivatives/exchanges/phoenix</Mono></td><td>Funding cost per day on the position</td></tr>
-                <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>Charts and crash replays (5-minute)</td></tr>
-                <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests</td></tr>
+                <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>24h charts and crash replays (5-minute)</td></tr>
+                <tr><td>OHLC</td><td><Mono>/coins/{"{id}"}/ohlc</Mono> and <Mono>/ohlc/range</Mono></td><td>30-day to max (2018+) charts</td></tr>
+                <tr><td>Pool trades</td><td><Mono>/onchain/.../pools/{"{pool}"}/trades</Mono></td><td>15-minute net flow; a large sell burst bumps σ</td></tr>
+                <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests: hourly to 90 days, daily beyond (majors to 2018)</td></tr>
               </tbody>
             </table>
           </div>
@@ -185,7 +187,7 @@ curl -s https://kedge-production.up.railway.app/api/account/<wallet>  # collater
 curl -s https://kedge-production.up.railway.app/api/log/<wallet>      # decisions with inputs, top-ups with receipts
 curl -s -X POST https://kedge-production.up.railway.app/api/replay -H 'content-type: application/json' \\
   -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
-          <p className="text-[13px] text-muted">Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
+          <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono> and <Mono>GET /api/verify</Mono>. Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
         </Section>
       </article>
     </div>

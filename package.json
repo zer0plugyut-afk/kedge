@@ -9,7 +9,8 @@
     "start": "next start -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/lib/risk/*.test.ts",
-    "agent-demo": "node scripts/agent-demo.mjs"
+    "agent-demo": "node scripts/agent-demo.mjs",
+    "agent-check": "node scripts/agent-check.mjs"
   },
   "engines": {
     "node": "24.x"

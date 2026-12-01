@@ -23,6 +23,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/replay", label: "Replay a crash", icon: "replay" },
   { href: "/app/backtest", label: "Backtest", icon: "backtest" },
   { href: "/app/phoenix", label: "Phoenix watch", icon: "phoenix" },
+  { href: "/app/data", label: "CoinGecko data", icon: "pulse" },
 ];
 const NAV_BOTTOM: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/docs", label: "Docs", icon: "docs" },
