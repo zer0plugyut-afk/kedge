@@ -202,3 +202,12 @@ export const liveSourceChains = () => SOURCE_CHAINS.filter((c) => c.live);
 export const isLiveSourceChain = (id: unknown): id is SourceChainId => typeof id === "string" && !!chainById(id)?.live;
 
 export const DEFAULT_SOURCE_CHAIN: SourceChainId = "near-testnet";
+
+/** EVM testnets this deployment can pull a capped allowance from (user-approved). */
+export const LIVE_EVM_SOURCE_IDS = ["base-sepolia", "arb-sepolia", "eth-sepolia"] as const;
+export type LiveEvmSourceId = (typeof LIVE_EVM_SOURCE_IDS)[number];
+export const isLiveEvmSourceChain = (id: unknown): id is LiveEvmSourceId =>
+  typeof id === "string" && (LIVE_EVM_SOURCE_IDS as readonly string[]).includes(id) && !!chainById(id)?.live;
+export const liveEvmSourceChains = () => SOURCE_CHAINS.filter((c) => isLiveEvmSourceChain(c.id));
+export const DEFAULT_WALLET_CHAIN: LiveEvmSourceId = "base-sepolia";
+export const TIDEPOOL_FAUCET = "https://www.usetidepool.tech";

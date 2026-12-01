@@ -1,6 +1,7 @@
 import "server-only";
 import { HttpError } from "./auth";
-import { DEFAULT_SOURCE_CHAIN, isLiveSourceChain } from "@/lib/chains";
+import { DEFAULT_SOURCE_CHAIN, isLiveEvmSourceChain, isLiveSourceChain } from "@/lib/chains";
+import { getAddress, isAddress } from "viem";
 import { DEFAULT_GUARD, type Guard } from "@/lib/risk/engine";
 
 const num = (v: unknown, lo: number, hi: number, name: string) => {
@@ -24,11 +25,26 @@ export function parseGuard(raw: unknown): Guard {
     cooldownMin: num(g.cooldownMin ?? DEFAULT_GUARD.cooldownMin, 1, 1440, "Cooldown"),
     sourceChain: isLiveSourceChain(g.sourceChain) ? g.sourceChain : DEFAULT_SOURCE_CHAIN,
     shadowPct: num(g.shadowPct ?? 0, -30, 30, "Shadow price shift"),
+    fundingSource: g.fundingSource === "reserve" ? "reserve" : "wallet",
+    fallbackToReserve: g.fallbackToReserve === false ? false : true,
+    evmAddress: parseEvmAddress(g.evmAddress),
+    evmAllowanceCap: num(g.evmAllowanceCap ?? DEFAULT_GUARD.evmAllowanceCap, 0, 1000, "EVM allowance cap"),
   };
   if (out.triggerHealth >= out.targetHealth) throw new HttpError(400, "Target health must be above the trigger");
   if (out.warnHealth < out.triggerHealth) throw new HttpError(400, "Warn health must be at or above the trigger");
   if (out.maxTopUp > out.dailyCap) throw new HttpError(400, "Max top-up can't exceed the daily cap");
   if (!isLiveSourceChain(out.sourceChain)) throw new HttpError(400, "That source chain is not live on this deployment");
+  if (out.fundingSource === "wallet") {
+    if (!isLiveEvmSourceChain(out.sourceChain)) throw new HttpError(400, "Own-wallet funding is on Ethereum, Base or Arbitrum Sepolia");
+    if (!out.evmAddress) throw new HttpError(400, "Connect an EVM wallet and approve a cap before saving own-wallet funding");
+    if (out.evmAllowanceCap < 1) throw new HttpError(400, "EVM allowance cap must be at least 1 USDC");
+  }
   return out;
 }
+function parseEvmAddress(v: unknown): string | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "string" || !isAddress(v)) throw new HttpError(400, "EVM address is not valid");
+  return getAddress(v);
+}
+
 export { num };

@@ -1,6 +1,6 @@
 "use client";
 
-import { SOURCE_CHAINS, type SourceChainId } from "@/lib/chains";
+import { SOURCE_CHAINS, liveEvmSourceChains, type SourceChainId } from "@/lib/chains";
 import { Icon } from "./ui/icons";
 
 const DOT: Record<string, string> = {
@@ -20,8 +20,8 @@ const DOT: Record<string, string> = {
 };
 
 /** Pick a live Tidepool source chain; others are listed with an honest reason. */
-export function SourceChainPicker({ value, onChange, disabled }: { value: SourceChainId; onChange: (id: SourceChainId) => void; disabled?: boolean }) {
-  const live = SOURCE_CHAINS.filter((c) => c.live);
+export function SourceChainPicker({ value, onChange, disabled, evmOnly = false }: { value: SourceChainId; onChange: (id: SourceChainId) => void; disabled?: boolean; evmOnly?: boolean }) {
+  const live = evmOnly ? liveEvmSourceChains() : SOURCE_CHAINS.filter((c) => c.live);
   const later = SOURCE_CHAINS.filter((c) => !c.live);
   return (
     <div>
@@ -47,8 +47,8 @@ export function SourceChainPicker({ value, onChange, disabled }: { value: Source
           );
         })}
       </div>
-      <p className="mt-2 text-[12px] leading-[17px] text-muted">You can fund your guard from any Tidepool-supported chain. Tidepool routes test USDC to Velocity dUSDT on Solana devnet. Settling on this deployment: {live.map((c) => c.short).join(", ")}.</p>
-      <details className="mt-2 text-[12px] text-muted">
+      <p className="mt-2 text-[12px] leading-[17px] text-muted">{evmOnly ? "Own-wallet pulls run on Ethereum, Base or Arbitrum Sepolia. Tidepool routes that test USDC to Velocity dUSDT on Solana devnet." : "Tidepool routes test USDC to Velocity dUSDT on Solana devnet. Settling on this deployment: " + live.map((c) => c.short).join(", ") + "."}</p>
+      {!evmOnly && <details className="mt-2 text-[12px] text-muted">
         <summary className="cursor-pointer select-none text-ink/70 hover:text-ink">Other Tidepool chains, and why they are not selectable yet</summary>
         <ul className="mt-2 space-y-1.5">
           {later.map((c) => (
@@ -57,7 +57,7 @@ export function SourceChainPicker({ value, onChange, disabled }: { value: Source
             </li>
           ))}
         </ul>
-      </details>
+      </details>}
     </div>
   );
 }

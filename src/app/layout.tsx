@@ -3,7 +3,7 @@ import { IBM_Plex_Mono, Outfit } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-// FHE Safe's type: Outfit for text, IBM Plex Mono for addresses and numbers.
+// Type: Outfit for text, IBM Plex Mono for addresses and numbers.
 const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], weight: ["300", "400", "500", "600", "700", "800"] });
 const plex = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
 // Applies the saved theme (or ?theme=dark|light) before paint so dark mode doesn't flash.

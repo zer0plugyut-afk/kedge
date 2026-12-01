@@ -13,6 +13,14 @@ export type Guard = {
   cooldownMin: number;
   sourceChain: SourceChainId;
   shadowPct: number;
+  /** Primary path: pull from the user's approved EVM wallet. "reserve" is the labelled testnet/demo fallback. */
+  fundingSource: "wallet" | "reserve";
+  /** If the user's allowance or balance is too low, use the shared testnet reserve. Default true. */
+  fallbackToReserve: boolean;
+  /** User's EVM address, required when fundingSource is "wallet". */
+  evmAddress: string | null;
+  /** Cap the user approved, in USDC. On-chain allowance is the source of truth for what's left. */
+  evmAllowanceCap: number;
 };
 export type TxRef = { label: string; url: string; hash: string };
 export type Step = { label: string; state: "wait" | "now" | "done" | "fail"; detail?: string; txs?: TxRef[] };

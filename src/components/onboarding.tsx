@@ -72,11 +72,11 @@ function pages(exists: boolean): Page[] {
       cta: { label: "Open a position", action: "open" },
     },
     {
-      title: "Set up the guard and pick a source chain",
+      title: "Set up the guard and approve a cap",
       icon: "guard",
       body: (
         <>
-          <p>Choose a trigger, a per-top-up cap, a daily cap, and a <b className="font-medium text-ink">source chain</b>. You can fund your guard from any Tidepool-supported chain; Tidepool (the testnet of NEAR Intents) routes test USDC to Velocity dUSDT on Solana devnet. Then you grant Kedge as a deposit-only delegate with one wallet signature.</p>
+          <p>Choose a trigger, a per-top-up cap and a daily cap, then approve a cap in your EVM wallet — <b className="font-medium text-ink">your funds, your wallet, one capped signature</b> (Ethereum, Base or Arbitrum Sepolia). While you are away the keeper can only pull up to that cap, and Tidepool routes test USDC to Velocity dUSDT on Solana devnet. The shared testnet reserve is a labelled demo/testnet fallback. Then you grant Kedge as a deposit-only delegate; it can never withdraw.</p>
           {exists ? <p className="mt-2">Because this wallet already has a Velocity account, that step is just the delegate (if needed) and the signed limits — no new account is created.</p> : null}
         </>
       ),
@@ -87,7 +87,7 @@ function pages(exists: boolean): Page[] {
       icon: "pulse",
       body: (
         <>
-          <p>One keeper serves every user, but your settings, caps, budget and decision log are yours alone. Every 15 seconds it checks CoinGecko data; if a position gets too close to liquidation, it pulls USDC from the source chain you picked, settles through Tidepool, and deposits dUSDT only into your Velocity account. Every hop has a receipt in the decision log. You can revoke the delegate at any time. This walkthrough is always available from the help button in the top bar.</p>
+          <p>One keeper serves every user, but your settings, caps, budget and decision log are yours alone. Every 15 seconds it checks CoinGecko data; if a position gets too close to liquidation, it pulls USDC from the capped allowance you approved (or the labelled testnet reserve, if you left that fallback on), settles through Tidepool, and deposits dUSDT only into your Velocity account. Every hop has a receipt in the decision log. You can revoke the delegate at any time. This walkthrough is always available from the help button in the top bar.</p>
         </>
       ),
     },

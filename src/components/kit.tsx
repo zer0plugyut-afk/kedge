@@ -65,7 +65,7 @@ export function TxLinks({ txs }: { txs?: TxRef[] }) {
   );
 }
 
-/** A top-up's four hops with their receipts, using FHE Safe's live step list. */
+/** A top-up's hops with their receipts, as a live step list. */
 export function StepsReceipt({ steps }: { steps: Step[] }) {
   return (
     <LiveSteps

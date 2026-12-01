@@ -53,7 +53,7 @@ export default function Landing() {
               Long-tail perps liquidate in minutes. <span className="text-ink/40">Kedge gets margin there first.</span>
             </h1>
             <p className="mt-5 max-w-[52ch] text-[16.5px] leading-[25px] text-ink/65">
-              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
+              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from your wallet — your funds, your wallet, one capped signature — through NEAR Intents and lands it as margin, as a deposit-only delegate. On testnet that top-up runs on <TidepoolLink />. The shared testnet reserve is only a labelled demo fallback. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Button href="/app" variant="primary" size="lg" icon="play">See the live demo</Button>
@@ -87,7 +87,7 @@ export default function Landing() {
           <div className="grid gap-3 md:grid-cols-3">
             <Card icon="trend-down" title="10–30% in an hour" body="Memecoin perps routinely drop that far in a single candle. At 5× a 20% move is the whole margin." />
             <Card icon="faucet" title="Thin pools move first" body="Long-tail prices come from a few Orca, Meteora and Raydium pools. A single sell can gap the oracle past your stop." />
-            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC can sit on any Tidepool-supported chain. Bridging by hand takes longer than the liquidation. Kedge moves it for you." />
+            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC can sit in an EVM wallet on Ethereum, Base or Arbitrum. Bridging by hand takes longer than the liquidation. You approve a cap once; Kedge moves it for you while you are away." />
           </div>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <Fact big="14 → 5" text="Liquidations of a FARTCOIN 5× long over the last 60 days, opened every 12 hours: without a guard, then with Kedge's rules. Hourly CoinGecko history." href="/app/backtest" cta="Run the backtest" />
@@ -105,7 +105,7 @@ export default function Landing() {
             {([
               { icon: "pulse" as const, title: "CoinGecko signals", body: "Aggregate price versus each Orca, Meteora and Raydium pool, depth, 15-minute trade flow, OHLC-history volatility and Phoenix funding — all of it feeds decide()." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
-              { icon: "bridge" as const, title: "Cross-chain top-up", body: <>You can fund your guard from any Tidepool-supported chain. Built for NEAR Intents; on testnet the swap runs on <TidepoolLink /> and lands as Velocity dUSDT on Solana, in about a minute.</> },
+              { icon: "bridge" as const, title: "Your funds, one capped signature", body: <>Approve a cap in your EVM wallet once. While you are away the keeper can only pull up to that cap and your daily limit, through <TidepoolLink />, into your Velocity account. It can never withdraw. The shared testnet reserve is a labelled demo fallback.</> },
               { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
             ]).map(({ icon, title, body }, i) => (
               <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">

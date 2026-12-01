@@ -14,7 +14,7 @@ import { Icon } from "../ui/icons";
 import { Segmented, StatusNote } from "../ui/ui";
 import { useOpenModal } from "../app-shell";
 
-/** Open position: pick a market (FHE Safe action-picker tiles), then size it with a live risk preview. */
+/** Open position: pick a market, then size it with a live risk preview. */
 export function OpenPositionModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [market, setMarket] = useState<string | null>(null);
   const markets = useMarkets();
@@ -68,7 +68,7 @@ function MarketPicker({ markets, onPick }: { markets: MarketRow[]; onPick: (id: 
         <h3 className="mb-2 flex items-center gap-1.5 text-[13px] text-muted"><Icon name="stack" size={13} /> Majors, Velocity devnet margin</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{majors.map((m) => <Tile key={m.id} m={m} />)}</div>
       </section>
-      <p className="text-[12px] leading-4 text-muted">Paper positions at the live CoinGecko price, margined by your real Velocity dUSDT.</p>
+      <p className="text-[12px] leading-4 text-muted">Velocity devnet's price feed is stale, so this is a paper trade at the live CoinGecko price, backed by your real dUSDT.</p>
       <CoinGeckoMark className="mt-2" />
     </div>
   );

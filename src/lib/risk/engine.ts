@@ -124,6 +124,10 @@ export type Guard = {
   sourceChain: SourceChainId;
   /** Shadow price: shift the CoinGecko price by this percent before deciding (0 = off). Clearly labelled in the UI. */
   shadowPct: number;
+  fundingSource: "wallet" | "reserve";
+  fallbackToReserve: boolean;
+  evmAddress: string | null;
+  evmAllowanceCap: number;
 };
 
 export const DEFAULT_GUARD: Guard = {
@@ -138,6 +142,10 @@ export const DEFAULT_GUARD: Guard = {
   cooldownMin: 3,
   sourceChain: "near-testnet",
   shadowPct: 0,
+  fundingSource: "wallet",
+  fallbackToReserve: true,
+  evmAddress: null,
+  evmAllowanceCap: 50,
 };
 
 /** Smallest top-up (USD) that lifts health to `target`, or null if no amount up to `cap` can. */

@@ -43,3 +43,12 @@ export const useReplay = (fast: boolean) =>
   useQuery({ queryKey: ["replay"], queryFn: () => api<{ scenarios: Scenario[]; replay: ReplayState | null; budget: { reserve: number | null; realBudget: number; cooldownLeftMs: number } }>("/api/replay"), refetchInterval: fast ? 900 : 10_000 });
 
 export const useCoinGecko = () => useQuery({ queryKey: ["coingecko"], queryFn: () => api<Record<string, unknown>>("/api/coingecko"), refetchInterval: 20_000 });
+
+export type EvmSource = { chain: string; owner: string; spender: `0x${string}` | null; token: string | null; decimals: number; usdc: number | null; gas: number | null; allowance: number | null; faucet: string };
+export const useEvmSource = (chain: string | null | undefined, owner: string | null | undefined) =>
+  useQuery({
+    queryKey: ["evm-source", chain, owner],
+    queryFn: () => api<EvmSource>(`/api/evm/source?chain=${chain}&owner=${owner}`),
+    enabled: !!chain && !!owner && owner.startsWith("0x"),
+    refetchInterval: 15_000,
+  });

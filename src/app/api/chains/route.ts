@@ -11,6 +11,7 @@ export const GET = route(async () => {
   return {
     live: t.sources.filter((s) => s.live).map((s) => s.id),
     evmReserve: t.evmAddress,
+    evmSpender: t.evmAddress,
     nearReserve: t.reserveAccount,
     destination: { chain: "solana-devnet", asset: "Velocity dUSDT", mint: "GqmEqYsy8EyvofDpmtFxK8zhYrgWgNokAtYoduQdL7v6" },
     chains: SOURCE_CHAINS.map((c) => {

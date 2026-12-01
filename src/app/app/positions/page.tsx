@@ -27,7 +27,7 @@ export default function Positions() {
     <>
       <PageHead
         title="Positions"
-        sub="Paper positions at live CoinGecko prices, margined by real Velocity dUSDT collateral. Velocity devnet can't fill orders while its oracle is stale (see Docs), so Kedge tracks the position itself; the collateral and every top-up are on chain."
+        sub="Velocity devnet's price feed is stale, so a position here is a paper trade at the live CoinGecko price, backed by your real dUSDT. Kedge tracks it and every top-up still lands on chain."
         actions={!isDemo && <Button variant="primary" icon="plus" onClick={() => open(acct.data?.delegateOk ? "open" : "setup")}>{acct.data?.delegateOk ? "Open position" : "Set up guard"}</Button>}
       />
       {live.length ? (
@@ -45,7 +45,17 @@ export default function Positions() {
         </div>
       ) : (
         <div className="panel rounded-[24px] p-5">
-          <Empty title="No open positions" text={isDemo ? "The demo position reopens automatically on the next keeper check." : "Open a paper position on a long-tail market and the keeper starts guarding it."} />
+          <Empty
+            title="No open positions"
+            text={isDemo
+              ? "The demo position reopens automatically on the next keeper check."
+              : "Open a paper position at the live CoinGecko price. Velocity devnet's price feed is stale, so the trade is paper, but it is backed by your real dUSDT and the keeper will guard it."}
+            action={!isDemo ? (
+              <Button variant="primary" icon="plus" onClick={() => open(acct.data?.delegateOk ? "open" : "setup")}>
+                {acct.data?.delegateOk ? "Open position" : "Set up guard"}
+              </Button>
+            ) : undefined}
+          />
         </div>
       )}
       {closed.length > 0 && (

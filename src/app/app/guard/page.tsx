@@ -7,7 +7,7 @@ import { FlowFooter, useFlow, type Step } from "@/components/flow";
 import { Addr, Pill, SectionCard, TxLinks } from "@/components/kit";
 import { PageHead } from "@/components/page-head";
 import { DemoShadowControl } from "@/components/shadow-control";
-import { SourceChainPicker } from "@/components/source-chain-picker";
+import { FundingSourceFields, type FundingDraft } from "@/components/funding-source";
 import { Field, Modal, inputCls } from "@/components/ui/extra";
 import { Icon } from "@/components/ui/icons";
 import { Button, StatusNote, Switch } from "@/components/ui/ui";
@@ -16,7 +16,7 @@ import { useViewed } from "@/components/viewed";
 import { api, useAccount, useStatus } from "@/lib/api";
 import { nearAddr, solAddr, usd } from "@/lib/format";
 import { useKedgeWallet } from "@/lib/solana-client";
-import { chainById, type SourceChainId } from "@/lib/chains";
+import { chainById } from "@/lib/chains";
 import type { Account, Guard, Status } from "@/lib/types";
 
 export default function GuardPage() {
@@ -36,7 +36,7 @@ export default function GuardPage() {
           body={a?.velocity.delegate ? <Addr value={a.velocity.delegate} href={solAddr(a.velocity.delegate)} /> : "None"}
           note={a?.delegateOk ? <Pill tone="up" icon="check">Kedge keeper · deposit-only</Pill> : a?.velocity.delegate ? <Pill tone="warn">Not Kedge's keeper</Pill> : <Pill tone="neutral">Kedge can't act</Pill>}
         />
-        <InfoCard icon="bridge" title="Source of top-ups" body={a ? (chainById(a.guard.sourceChain)?.label ?? a.guard.sourceChain) : "–"} note={<SourceNote a={a} status={status.data} />} />
+        <InfoCard icon="bridge" title="Source of top-ups" body={a ? (a.guard.fundingSource === "wallet" ? `Your ${chainById(a.guard.sourceChain)?.short ?? a.guard.sourceChain} wallet` : "Shared testnet reserve") : "–"} note={<SourceNote a={a} status={status.data} />} />
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <SectionCard title="Limits" icon="sliders" actions={a?.guard.saved ? <Pill tone="up">saved</Pill> : <Pill>defaults</Pill>}>
@@ -66,13 +66,22 @@ export default function GuardPage() {
 
 function SourceNote({ a, status }: { a?: Account; status?: Status }) {
   const t = status?.treasury;
-  const id = a?.guard.sourceChain;
+  const g = a?.guard;
+  if (g?.fundingSource === "wallet" && g.evmAddress) {
+    return (
+      <span>
+        Capped allowance from <Addr value={g.evmAddress} href={chainById(g.sourceChain)?.explorerAddr?.(g.evmAddress)} head={6} tail={4} />
+        {g.fallbackToReserve ? " · shared reserve is the labelled testnet fallback" : ""}
+      </span>
+    );
+  }
+  const id = g?.sourceChain;
   const row = t?.sources?.find((s) => s.id === id);
-  if (!row) return t ? `${usd(t.reserveUsdc)} test USDC across Tidepool source chains` : "–";
+  if (!row) return t ? `${usd(t.reserveUsdc)} test USDC in the shared testnet reserve` : "–";
   const href = row.address && id === "near-testnet" ? nearAddr(row.address) : undefined;
   return (
     <span>
-      {row.live ? `${usd(row.usdc)} test USDC` : "Not funded on this deployment"} on {row.label}
+      Shared testnet reserve: {row.live ? `${usd(row.usdc)} test USDC` : "not funded on this deployment"} on {row.label}
       {row.address ? <> · <Addr value={row.address} href={href} head={6} tail={4} /></> : null}
     </span>
   );
@@ -107,14 +116,36 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
   const [v, setV] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState(a.guard.enabled);
   const [shadow, setShadow] = useState(String(a.guard.shadowPct));
-  const [sourceChain, setSourceChain] = useState<SourceChainId>(a.guard.sourceChain);
+  const [funding, setFunding] = useState<FundingDraft>({
+    fundingSource: a.guard.fundingSource ?? "wallet",
+    fallbackToReserve: a.guard.fallbackToReserve !== false,
+    sourceChain: a.guard.sourceChain,
+    evmAddress: a.guard.evmAddress ?? null,
+    evmAllowanceCap: a.guard.evmAllowanceCap || 50,
+  });
   useEffect(() => {
     setV(Object.fromEntries(FIELDS.map((f) => [f.k, String(Number(a.guard[f.k]) * (f.scale ?? 1))])));
     setEnabled(a.guard.enabled);
     setShadow(String(a.guard.shadowPct));
-    setSourceChain(a.guard.sourceChain);
+    setFunding({
+      fundingSource: a.guard.fundingSource ?? "wallet",
+      fallbackToReserve: a.guard.fallbackToReserve !== false,
+      sourceChain: a.guard.sourceChain,
+      evmAddress: a.guard.evmAddress ?? null,
+      evmAllowanceCap: a.guard.evmAllowanceCap || 50,
+    });
   }, [a.guard]);
-  const guard = useMemo<Guard>(() => ({ ...a.guard, ...Object.fromEntries(FIELDS.map((f) => [f.k, Number(v[f.k]) / (f.scale ?? 1)])), enabled, shadowPct: Number(shadow) || 0, sourceChain }), [a.guard, v, enabled, shadow, sourceChain]);
+  const guard = useMemo<Guard>(() => ({
+    ...a.guard,
+    ...Object.fromEntries(FIELDS.map((f) => [f.k, Number(v[f.k]) / (f.scale ?? 1)])),
+    enabled,
+    shadowPct: Number(shadow) || 0,
+    sourceChain: funding.sourceChain,
+    fundingSource: funding.fundingSource,
+    fallbackToReserve: funding.fallbackToReserve,
+    evmAddress: funding.evmAddress,
+    evmAllowanceCap: funding.evmAllowanceCap,
+  }), [a.guard, v, enabled, shadow, funding]);
   const steps = useMemo<Step<object>[]>(() => [{ label: "Sign the new limits (free message)", run: async () => { const { saved: _s, ...g } = guard as Guard & { saved?: boolean }; await signAction("save-guard", g, "/api/guard"); await qc.invalidateQueries({ queryKey: ["account"] }); } }], [guard, signAction, qc]);
   const flow = useFlow(steps, () => ({}));
   return (
@@ -138,7 +169,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
           <input className={inputCls} inputMode="decimal" value={shadow} onChange={(e) => setShadow(e.target.value)} />
         </Field>
       )}
-      <SourceChainPicker value={sourceChain} onChange={setSourceChain} disabled={readOnly} />
+      <FundingSourceFields value={funding} onChange={setFunding} disabled={readOnly} showRevoke={!readOnly} />
       {readOnly ? <StatusNote tone="warn">These are the demo account's limits. Connect a wallet to set your own.</StatusNote> : (
         <>
           {flow.started && flow.view}

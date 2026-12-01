@@ -2,7 +2,8 @@ import "server-only";
 import { PublicKey } from "@solana/web3.js";
 import { chainById, isLiveSourceChain, liveSourceChains, type SourceChainId } from "@/lib/chains";
 import { ASSETS, config } from "./config";
-import { evmReserveAddress, evmGasEth, evmUsdcBalance, payEvmDeposit } from "./evm";
+import { evmAccountState, evmReserveAddress, evmGasEth, evmUsdcBalance, payEvmDeposit, transferFromUser } from "./evm";
+import { isLiveEvmSourceChain } from "@/lib/chains";
 import { nearTxUrl, payDeposit, reserveUsdc } from "./near";
 import { balances, solTxUrl } from "./solana";
 import { store, type Step } from "./store";
@@ -13,7 +14,7 @@ import { shared } from "./global";
 /**
  * A top-up, end to end, with a receipt for every hop:
  *   1. Tidepool quote: test USDC on the guard's source chain → Velocity dUSDT on Solana devnet, paid to the keeper.
- *   2. The matching reserve pays the quote's deposit address (NEAR ft_transfer, or an ERC-20 transfer on Sepolia).
+ *   2. Pay the quote's deposit address: a capped transferFrom from the user's EVM wallet, or the labelled shared testnet reserve as fallback (NEAR ft_transfer, or an ERC-20 transfer on Sepolia).
  *   3. Tidepool settles; its solver pays dUSDT to the keeper on Solana devnet.
  *   4. The keeper deposits that dUSDT into the user's Velocity account as delegate (deposit-only).
  * Top-ups run one at a time so nonces and the keeper's token balance never race.
@@ -21,7 +22,7 @@ import { shared } from "./global";
 const queue = shared("topups", () => ({ chain: Promise.resolve() as Promise<unknown> }));
 export const busy = shared("topup-busy", () => ({ now: false }));
 
-export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; steps: Step[] };
+export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; payer: Payer["kind"] | "reserve-fallback"; steps: Step[] };
 
 export function runTopUp(owner: string, positionId: number | null, usd: number, onStep?: (steps: Step[]) => void, sourceChain?: SourceChainId): Promise<TopUpResult> {
   const next = queue.chain.then(() => execute(owner, positionId, usd, onStep, sourceChain));
@@ -29,21 +30,54 @@ export function runTopUp(owner: string, positionId: number | null, usd: number, 
   return next;
 }
 
-function stepsFor(label: string): Step[] {
-  return [
+export type Payer = { kind: "wallet"; owner: `0x${string}` } | { kind: "reserve"; fallback: boolean };
+
+function stepsFor(label: string, payer: Payer): Step[] {
+  const pay =
+    payer.kind === "wallet"
+      ? `Pull test USDC from your ${label} wallet (capped allowance)`
+      : payer.fallback
+        ? `Pay test USDC from the ${label} shared testnet reserve (demo/testnet fallback; your allowance or balance was too low)`
+        : `Pay test USDC from the ${label} shared testnet reserve`;
+  const steps: Step[] = [
     { label: `Quote on Tidepool (NEAR Intents testnet) from ${label}`, state: "wait" },
-    { label: `Pay test USDC from the ${label} reserve`, state: "wait" },
+    { label, state: "wait" },
     { label: "Tidepool settles on Solana devnet", state: "wait" },
     { label: "Keeper deposits into Velocity as delegate", state: "wait" },
   ];
+  steps[1] = { ...steps[1], label: pay };
+  return steps;
+}
+
+/** How much the keeper can pull from this user's approved EVM wallet right now. */
+export async function walletPullAvailable(owner: string, amountHint?: number): Promise<number> {
+  const g = store.guard(owner);
+  if (g.fundingSource !== "wallet" || !g.evmAddress || !isLiveEvmSourceChain(g.sourceChain)) return 0;
+  const st = await evmAccountState(g.sourceChain, g.evmAddress);
+  if (!st) return 0;
+  const dailyLeft = Math.max(0, g.dailyCap - store.spent24h(owner).spent);
+  return Math.min(st.allowance, st.usdc, dailyLeft, g.evmAllowanceCap > 0 ? g.evmAllowanceCap : st.allowance);
+}
+
+export async function resolvePayer(owner: string, usd: number): Promise<Payer> {
+  const g = store.guard(owner);
+  if (g.fundingSource === "wallet" && g.evmAddress && isLiveEvmSourceChain(g.sourceChain)) {
+    const avail = await walletPullAvailable(owner, usd);
+    if (avail + 1e-6 >= usd) return { kind: "wallet", owner: g.evmAddress as `0x${string}` };
+    if (g.fallbackToReserve) return { kind: "reserve", fallback: true };
+    return { kind: "wallet", owner: g.evmAddress as `0x${string}` }; // execute will fail with a clear allowance/balance error
+  }
+  return { kind: "reserve", fallback: false };
 }
 
 async function execute(owner: string, positionId: number | null, usd: number, onStep?: (steps: Step[]) => void, sourceChain?: SourceChainId): Promise<TopUpResult> {
   busy.now = true;
-  const idHint = sourceChain ?? (store.guard(owner).sourceChain as SourceChainId);
+  const guard = store.guard(owner);
+  const idHint = sourceChain ?? (guard.sourceChain as SourceChainId);
   const chain = chainById(isLiveSourceChain(idHint) ? idHint : "near-testnet")!;
   if (!chain.live || !chain.usdc) throw new Error(`${chain.label} is not a live source chain on this deployment`);
-  const steps: Step[] = stepsFor(chain.label);
+  const payer = await resolvePayer(owner, usd);
+  const steps: Step[] = stepsFor(chain.label, payer);
   const id = store.startTopUp(owner, positionId, usd, steps);
   const set = (i: number, patch: Partial<Step>) => {
     steps[i] = { ...steps[i], ...patch };
@@ -55,8 +89,11 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     const keeper = config.keeper();
     const amountBase = BigInt(Math.round(usd * 10 ** chain.usdc.decimals));
     const evmAddr = evmReserveAddress();
-    const refundTo = chain.family === "near" ? config.nearReserve.account() : evmAddr;
-    if (!refundTo) throw new Error("No reserve address is configured for this source chain");
+    const refundTo =
+      payer.kind === "wallet" ? payer.owner
+      : chain.family === "near" ? config.nearReserve.account()
+      : evmAddr;
+    if (!refundTo) throw new Error("No refund address is configured for this source chain");
 
     set(0, { state: "now" });
     const q = await tidepool.quote({ originAsset: chain.usdc.assetId, amountBase, recipient: keeper.publicKey.toBase58(), refundTo });
@@ -69,7 +106,12 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     let payHash: string;
     let payUrl: string;
     let payLabel: string;
-    if (chain.family === "near") {
+    if (payer.kind === "wallet") {
+      if (chain.family !== "evm") throw new Error("Own-wallet pulls are EVM-only (Ethereum, Base or Arbitrum Sepolia)");
+      payHash = await transferFromUser(chain.id, payer.owner, q.depositAddress, amountBase);
+      payUrl = chain.explorerTx!(payHash);
+      payLabel = `${chain.short} transferFrom`;
+    } else if (chain.family === "near") {
       payHash = await payDeposit(q.depositAddress, amountBase);
       payUrl = nearTxUrl(payHash);
       payLabel = "NEAR deposit";
@@ -81,7 +123,13 @@ async function execute(owner: string, positionId: number | null, usd: number, on
       throw new Error(`${chain.label} has no payer on this deployment`);
     }
     void tidepool.submitDeposit(payHash, q.depositAddress);
-    set(1, { state: "done", detail: `${usd.toFixed(2)} USDC from the ${chain.label} reserve`, txs: [{ label: payLabel, url: payUrl, hash: payHash }] });
+    const payDetail =
+      payer.kind === "wallet"
+        ? `${usd.toFixed(2)} USDC pulled from ${payer.owner.slice(0, 6)}…${payer.owner.slice(-4)} on ${chain.label}`
+        : payer.fallback
+          ? `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve (demo/testnet fallback)`
+          : `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve`;
+    set(1, { state: "done", detail: payDetail, txs: [{ label: payLabel, url: payUrl, hash: payHash }] });
 
     at = 2;
     set(2, { state: "now", detail: "Waiting for the solver…" });
@@ -110,11 +158,11 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     if (positionId !== null) store.addMargin(positionId, amount);
     set(3, { state: "done", detail: `${amount.toFixed(4)} dUSDT added to the account's collateral`, txs: [{ label: "Velocity deposit", url: solTxUrl(sig), hash: sig }] });
     store.updateTopUp(id, steps, "done");
-    return { id, deposited: amount, ok: true, sourceChain: chain.id, steps };
+    return { id, deposited: amount, ok: true, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", steps };
   } catch (e) {
     set(at, { state: "fail", detail: (e as Error).message.slice(0, 220) });
     store.updateTopUp(id, steps, "failed");
-    return { id, deposited: 0, ok: false, sourceChain: chain.id, steps };
+    return { id, deposited: 0, ok: false, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", steps };
   } finally {
     busy.now = false;
   }

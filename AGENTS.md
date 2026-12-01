@@ -78,8 +78,9 @@ The in-app Testnet/Mainnet switch is a zero-spend dry run: live Phoenix and Velo
 - Times in the UI are the viewer's local zone. Long addresses are truncated with an ellipsis and a copy button.
 
 - Trading and top-ups are on [Velocity](https://docs.velocity.exchange) devnet (a Solana perp DEX, forked from Drift). [Phoenix](https://docs.phoenix.trade) is read-only. Do not imply mainnet fills.
-- Users can fund a guard from any Tidepool-supported chain. The catalog is `src/lib/chains.ts`; `GET /api/chains` is the agent view. A guard's `sourceChain` must be `live: true` on this deployment. Be honest in the UI about any chain that is not yet funded or wired.
-- One keeper serves all users. Guard settings, caps, daily budget and the decision log are per wallet. A top-up only ever deposits into that user's Velocity account.
+- Default funding path for real users: **your funds, your wallet, one capped signature**. Any injected EVM wallet (MetaMask, Rabby, Coinbase Wallet, Brave, …) on Ethereum, Base or Arbitrum Sepolia. The user signs a one-time capped ERC-20 `approve`; while they are away the keeper may only `transferFrom` up to that cap and the daily limit, then Tidepool delivers dUSDT into **that user's** Velocity account. Remaining allowance: `GET /api/evm/source`. Revoke is `approve(0)`. The keeper can never withdraw from Velocity.
+- The shared testnet reserve is a labelled demo/testnet fallback (`fundingSource: "reserve"`). The public demo and `scripts/agent-demo.mjs` use the reserve. Wallet mode requires a live EVM `sourceChain` and `evmAddress`. Catalog: `src/lib/chains.ts`; `GET /api/chains` (includes `evmSpender`). Be honest in the UI about any chain that is not yet funded or wired.
+- One keeper serves all users. Guard settings, caps, daily budget and the decision log are per wallet. A top-up only ever deposits into that user's Velocity account. Decision-log titles distinguish wallet pulls from the labelled reserve fallback.
 - If a wallet already has a Velocity account, setup skips creation and only asks for the deposit-only delegate and limits. The walkthrough (`kedge:onboarding` in localStorage) explains both paths; it is skippable and re-openable from the help button.
 - Official CoinGecko / Velocity / Phoenix marks live in `public/brand/` (see SOURCE.txt). Do not recolor them.
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { createPublicClient, createWalletClient, erc20Abi, http, type Chain, type Hex } from "viem";
+import { createPublicClient, createWalletClient, erc20Abi, http, isAddress, type Chain, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { arbitrumSepolia, auroraTestnet, baseSepolia, bscTestnet, sepolia } from "viem/chains";
 import { chainById, type SourceChain, type SourceChainId } from "@/lib/chains";
@@ -93,5 +93,71 @@ export async function payEvmDeposit(id: SourceChainId, depositAddress: string, a
   });
   const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
   if (receipt.status !== "success") throw new Error(`EVM transfer reverted (${hash})`);
+  return hash;
+}
+
+export function evmPublic(c: SourceChain) {
+  return createPublicClient({ chain: evmChain(c), transport: http(rpc(c)) });
+}
+
+/** The EVM address users approve: the same key that signs transferFrom while they are away. */
+export const evmSpenderAddress = evmReserveAddress;
+
+export type EvmAccountState = {
+  usdc: number;
+  gas: number;
+  allowance: number;
+  spender: `0x${string}` | null;
+  token: string;
+  decimals: number;
+};
+
+/** On-chain USDC balance, gas, and remaining allowance for any address. Public read; no spend. */
+export async function evmAccountState(id: SourceChainId, owner: string): Promise<EvmAccountState | null> {
+  const c = chainById(id);
+  if (!c?.usdc || c.family !== "evm") return null;
+  if (!isAddress(owner)) return null;
+  const spender = evmSpenderAddress();
+  try {
+    const pub = evmPublic(c);
+    const token = c.usdc.token as `0x${string}`;
+    const decimals = c.usdc.decimals;
+    const [rawBal, rawGas, rawAll] = await Promise.all([
+      pub.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [owner] }),
+      pub.getBalance({ address: owner }),
+      spender
+        ? pub.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [owner, spender] })
+        : Promise.resolve(0n),
+    ]);
+    return {
+      usdc: Number(rawBal) / 10 ** decimals,
+      gas: Number(rawGas) / 1e18,
+      allowance: Number(rawAll) / 10 ** decimals,
+      spender,
+      token: c.usdc.token,
+      decimals,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Pull `amountBase` test USDC from a user who approved the spender, into a Tidepool deposit address. */
+export async function transferFromUser(id: SourceChainId, owner: `0x${string}`, depositAddress: string, amountBase: bigint): Promise<string> {
+  const c = chainById(id);
+  if (!c?.usdc || c.family !== "evm") throw new Error(`${id} is not a live EVM source`);
+  if (!depositAddress.startsWith("0x") || depositAddress.length !== 42) throw new Error("Tidepool did not return an EVM deposit address");
+  if (!isAddress(owner)) throw new Error("User EVM address is not valid");
+  const { wallet, pub, account, chain } = clients(c);
+  const hash = await wallet.writeContract({
+    address: c.usdc.token as `0x${string}`,
+    abi: erc20Abi,
+    functionName: "transferFrom",
+    args: [owner, depositAddress as `0x${string}`, amountBase],
+    account,
+    chain,
+  });
+  const receipt = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 });
+  if (receipt.status !== "success") throw new Error(`transferFrom reverted (${hash})`);
   return hash;
 }

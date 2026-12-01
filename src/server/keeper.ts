@@ -4,7 +4,7 @@ import { config } from "./config";
 import { decide, type Assessment, type Decision, type Position } from "@/lib/risk/engine";
 import { funding, marketSignals, type MarketSignals } from "./signals";
 import { store, type PositionRow } from "./store";
-import { busy, runTopUp, treasury } from "./topup";
+import { busy, runTopUp, treasury, walletPullAvailable } from "./topup";
 import { readAccounts, type VelocityAccount } from "./velocity";
 import { shared } from "./global";
 
@@ -106,12 +106,17 @@ async function cycle() {
     const acct = accounts.get(p.wallet);
     const inputs = inputsFor(p, s, price, acct);
     const spent = store.spent24h(p.wallet);
-    const sourceReserve = state.reserves[guard.sourceChain];
+    const sourceReserve = state.reserves[guard.sourceChain] ?? (guard.sourceChain === "near-testnet" ? state.reserve ?? 0 : 0) ?? 0;
+    const walletAvail = await walletPullAvailable(p.wallet);
+    const reserve =
+      guard.fundingSource === "wallet"
+        ? (guard.fallbackToReserve ? Math.max(walletAvail, sourceReserve ?? 0) : walletAvail)
+        : (sourceReserve ?? 0);
     let d = decide(toPosition(p, s.mmr), { price, sigma: s.sigma, liquidity: s.liquidity, fundingPerDay: inputs.fundingPerDay }, guard, {
       spent24h: spent.spent,
       lastTopUpAt: spent.last,
       now: Date.now(),
-      reserve: sourceReserve ?? (guard.sourceChain === "near-testnet" ? state.reserve ?? 0 : 0),
+      reserve,
       inFlight: spent.running || busy.now,
     });
     if (d.action === "top_up" && !inputs.delegateOk) d = { ...d, action: "blocked", amount: 0, reasons: [...d.reasons, acct?.exists ? "Kedge isn't this account's delegate, so it can't deposit. Set the delegate in Guard." : "This wallet has no Velocity account yet."] };
@@ -143,8 +148,14 @@ export async function topUp(p: PositionRow, d: Decision) {
     position_id: p.id,
     kind: "topup",
     action: r.ok ? "done" : "failed",
-    title: r.ok ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from ${r.sourceChain}` : `Top-up on ${p.market} failed`,
-    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, sourceChain: r.sourceChain, steps: r.steps },
+    title: r.ok
+      ? r.payer === "wallet"
+        ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from your ${r.sourceChain} wallet`
+        : r.payer === "reserve-fallback"
+          ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from the ${r.sourceChain} shared testnet reserve (demo/testnet fallback)`
+          : `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from the ${r.sourceChain} shared testnet reserve`
+      : `Top-up on ${p.market} failed`,
+    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, sourceChain: r.sourceChain, payer: r.payer, evmAddress: store.guard(p.wallet).evmAddress, steps: r.steps },
   });
   return r;
 }

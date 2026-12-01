@@ -35,7 +35,8 @@
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
     "tweetnacl": "^1.0.3",
-    "viem": "^2.58.8"
+    "viem": "^2.58.8",
+    "wagmi": "^2.19.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

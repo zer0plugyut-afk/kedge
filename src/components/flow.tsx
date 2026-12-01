@@ -13,7 +13,7 @@ const errMsg = (e: unknown) => {
 };
 
 /**
- * FHE Safe's stepped runner: steps run one after another as a live progress list; a failed step can be retried
+ * Stepped runner: steps run one after another as a live progress list; a failed step can be retried
  * without redoing the ones that finished. `detail` lets a step show its receipt (tx links) once it completes.
  */
 export function useFlow<C extends object>(steps: Step<C>[], init: () => C) {

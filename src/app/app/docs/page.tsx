@@ -88,7 +88,7 @@ export default function Docs() {
           <p>Connecting a wallet does not, by itself, create a perp account. <b>Set up guard</b> does, and the walkthrough (help button in the top bar) explains the path first. Two cases:</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Box title="New wallet" icon="plus">
-              Setup creates a <VelocityLink>Velocity</VelocityLink> devnet perp account <b>owned by your wallet</b>, deposits test dUSDT from Velocity's faucet, and adds Kedge as a deposit-only delegate — typically one transaction — then you sign your limits, including the source chain for top-ups.
+              Setup creates a <VelocityLink>Velocity</VelocityLink> devnet perp account <b>owned by your wallet</b>, deposits test dUSDT from Velocity's faucet, and adds Kedge as a deposit-only delegate — typically one transaction — then you approve a capped allowance in your EVM wallet (Ethereum, Base or Arbitrum Sepolia) and sign your limits. The keeper can never withdraw from Velocity.
             </Box>
             <Box title="Existing Velocity account" icon="check">
               If this wallet already has a Velocity account, Kedge skips creation. The setup flow only asks you to add the deposit-only delegate (if it is not already Kedge) and to save your guard limits. Your existing collateral stays yours.
@@ -114,14 +114,14 @@ export default function Docs() {
           <p className="text-[13px] text-muted">Program <Mono>{VELOCITY_PROGRAM}</Mono> · demo account <Mono>{DEMO_VELOCITY_USER}</Mono></p>
         </Section>
 
-        <Section id="allowance" title="The source-chain allowance" icon="lock">
-          <p>A top-up spends USDC on the source chain. Kedge caps that spend twice: <b>max per top-up</b> (≤ 50) and a <b>rolling 24-hour cap</b> (≤ 200), both chosen by you and checked by the keeper before it asks Tidepool for a quote. A cooldown stops repeat top-ups on the same move.</p>
+        <Section id="allowance" title="Your funds, your wallet, one capped signature" icon="lock">
+          <p>The primary path is a one-time capped ERC-20 <Mono>approve</Mono> from your own EVM wallet (any injected wallet — MetaMask, Rabby, Coinbase Wallet, Brave and others) on Ethereum, Base or Arbitrum Sepolia. You choose the cap and the daily limit. While you are away, the keeper may only <Mono>transferFrom</Mono> up to that cap and your daily limit, then Tidepool delivers dUSDT into <b>that user's</b> Velocity account. Revoke at any time with <Mono>approve(0)</Mono>. The keeper can never withdraw from Velocity. A top-up is also capped per pull (≤ 50) and per rolling 24 hours (≤ 200), and a cooldown stops repeat pulls on the same move.</p>
           <div className="grid gap-3 md:grid-cols-2">
-            <Box title="This testnet build (honest version)" icon="warning" tone="warn">
-              Shared testnet reserves (NEAR and EVM) pay every top-up. Caps, budget and the decision log are per wallet, and a deposit only ever lands in that user's Velocity account. On testnet you're trusting Kedge's code with Kedge's own test funds, never yours.
+            <Box title="This testnet build" icon="shield">
+              Per-user funds, one signature, capped and revocable. Remaining allowance is read on-chain. If your allowance or balance is too low, the default is to use the <b>shared testnet reserve</b> as a clearly labelled demo/testnet fallback (you can turn that off). The public demo account uses the shared reserve.
             </Box>
-            <Box title="On mainnet (the design)" icon="shield">
-              The source funds stay in your wallet. You grant a capped allowance instead: an ERC-20 <Mono>approve</Mono> for exactly the cap on Base, or a NEAR function-call key limited to <Mono>ft_transfer</Mono> with a fixed allowance. The keeper can only spend up to that, and you can zero it at any time.
+            <Box title="On mainnet (not built, no spend)" icon="warning" tone="warn">
+              The same approve / transferFrom design would apply on mainnet, but this build never signs or sends a mainnet transaction. A mainnet allowance, a live Intents settlement and a mainnet Velocity deposit would require the trader's own funds.
             </Box>
           </div>
         </Section>
@@ -180,23 +180,23 @@ export default function Docs() {
                 <li>Velocity program ID stays <Mono>vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P</Mono>, but it is a separate mainnet deployment. Live state is read from <a href="https://data.velocity.exchange" className="underline decoration-ink/25 underline-offset-[3px]">data.velocity.exchange</a>.</li>
                 <li>Phoenix is already mainnet-only; the dry run uses the same public trader-state API.</li>
                 <li>Cross-chain quotes: Tidepool (testnet of NEAR Intents) → official <a href="https://1click.chaindefuser.com" className="underline decoration-ink/25 underline-offset-[3px]">1Click</a> at <Mono>https://1click.chaindefuser.com</Mono>, always with <Mono>dry: true</Mono>.</li>
-                <li>Source-chain allowance: the shared custodial testnet reserve would be replaced by a per-user allowance in the trader's own wallet (ERC-20 approve or a capped NEAR function-call key). That contract is not built, because it would require funds.</li>
+                <li>Source-chain allowance on mainnet: the same capped <Mono>approve</Mono> would use mainnet USDC. Not built, and this app never spends on mainnet. On testnet the per-user allowance is already live.</li>
                 <li>Oracles: Velocity devnet is stale, so testnet positions stay paper. Velocity mainnet oracles are live; the dry run still prices risk with CoinGecko and reports the venue's own health and liquidation price.</li>
               </ul>
             </Box>
             <Box title="Live today versus what needs funds" icon="shield">
               <p className="mb-2"><b>Live, read-only (zero spend):</b> Phoenix trader state, Velocity mainnet open positions and collateral, the CoinGecko <Mono>decide()</Mono> engine, and real 1Click quotes with <Mono>dry: true</Mono> (amount, fee, ETA, route; no deposit address).</p>
-              <p><b>Needs funds — not built, not run:</b> a per-user allowance, a mainnet deposit-only Velocity delegate, a live (<Mono>dry: false</Mono>) Intents settlement, and a Solana USDC → Velocity margin deposit.</p>
+              <p><b>Needs mainnet funds — not built, not run:</b> a mainnet deposit-only Velocity delegate, a live (<Mono>dry: false</Mono>) Intents settlement, and a Solana USDC → Velocity margin deposit. (Testnet already has a per-user capped allowance.)</p>
             </Box>
           </div>
         </Section>
 
         <Section id="topup" title="The cross-chain top-up" icon="bridge">
-          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents. You can fund your guard from any Tidepool-supported chain: pick it when you set up the guard, and Tidepool routes test USDC to Velocity dUSDT on Solana devnet. This deployment has settled top-ups from NEAR, Base, Arbitrum and Ethereum (receipts in the log and at <Mono>GET /api/verify</Mono>). Every chain Tidepool exposes is listed, with an honest note if it is not yet funded or wired, in the source-chain picker and at <Mono>GET /api/chains</Mono>.</p>
+          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>. The default is your own wallet: after you approve a cap, the keeper pulls test USDC from Ethereum, Base or Arbitrum Sepolia while you are away, Tidepool routes it to Velocity dUSDT, and the deposit lands only in your account. Receipts for every hop, including the <Mono>transferFrom</Mono>, are in the Decision log. This deployment has also settled reserve-paid top-ups from NEAR, Base, Arbitrum and Ethereum (see <Mono>GET /api/verify</Mono>). Need test tokens? The Tidepool faucet is at the same link.</p>
           <NumberedSteps
             steps={[
               { title: "Quote", body: <>Kedge asks Tidepool for an exact-input quote: test USDC on the source chain you picked → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
-              { title: "Pay", body: <>The matching reserve pays the quote's one-time deposit address — a NEAR <Mono>ft_transfer</Mono>, or an ERC-20 transfer on Sepolia. Receipt: the origin-chain transaction.</> },
+              { title: "Pay", body: <>If you approved a cap, the keeper <Mono>transferFrom</Mono>s your wallet into the quote's deposit address, only up to your cap and daily limit. If your allowance or balance is too low and you left the fallback on, the shared testnet reserve pays instead (labelled in the log). Receipt: the origin-chain transaction.</> },
               { title: "Settle", body: <>Tidepool's solver fills the intent on NEAR and pays dUSDT on Solana devnet. Receipts: the NEAR settlement and the Solana payout.</> },
               { title: "Deposit", body: <>The keeper deposits exactly what arrived into your Velocity account, as delegate. Receipt: Solana transaction. Your collateral goes up on chain; the position's margin goes up by the same amount.</> },
             ]}
@@ -236,7 +236,7 @@ export default function Docs() {
                 <Row a="Shadow price" s="simulated" d="Optional shift of the price the keeper sees, to rehearse a dump. Labelled wherever it's on." />
                 <Row a="Replay a crash" s="simulated prices" d="Historical CoinGecko candles; top-ups can be real or simulated and are labelled." />
                 <Row a="Phoenix watch" s="real, read-only" d="Mainnet, public API, nothing signed." />
-                <Row a="Source-chain allowance" s="custodial on testnet" d="Shared testnet reserves; per-user caps enforced by the keeper. Each top-up lands only in that user's Velocity account." />
+                <Row a="Source-chain funding" s="real on testnet" d="Primary: your EVM wallet, one capped approve, keeper transferFrom while you are away, into your Velocity account. Shared testnet reserve is a labelled demo/testnet fallback. Revoke with approve(0). The keeper can never withdraw from Velocity." />
               </tbody>
             </table>
           </div>
@@ -244,12 +244,14 @@ export default function Docs() {
 
         <Section id="agents" title="Use it as an agent" icon="plug">
           <p>Everything the UI shows comes from a small JSON API. No key needed to read.</p>
-          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`curl -s https://kedge-production.up.railway.app/api/status            # keeper, reserves, Velocity oracle age
-curl -s https://kedge-production.up.railway.app/api/chains            # Tidepool source chains, live balances, honest caveats
-curl -s https://kedge-production.up.railway.app/api/markets           # CoinGecko signals per market
-curl -s https://kedge-production.up.railway.app/api/account/<wallet>  # collateral, delegate, positions, live decision
-curl -s https://kedge-production.up.railway.app/api/log/<wallet>      # decisions with inputs, top-ups with receipts
-curl -s -X POST https://kedge-production.up.railway.app/api/replay -H 'content-type: application/json' \\
+          <pre className="scrollbar-none overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[12px] leading-5 text-on-ink">{`H=http://localhost:3000   # or H=<your-deploy-url>
+curl -s $H/api/status            # keeper, reserves, Velocity oracle age
+curl -s $H/api/chains            # Tidepool source chains, live balances, honest caveats
+curl -s $H/api/markets           # CoinGecko signals per market
+curl -s $H/api/account/<wallet>  # collateral, delegate, positions, live decision
+curl -s $H/api/log/<wallet>      # decisions with inputs, top-ups with receipts
+curl -s "$H/api/evm/source?chain=base-sepolia&owner=<0x...>"  # allowance and balance
+curl -s -X POST $H/api/replay -H 'content-type: application/json' \\
   -d '{"scenario":"fartcoin-2025-10-10","real":false}'`}</pre>
           <p className="text-[13px] text-muted">Live endpoint map: <a className="underline" href="/app/data">CoinGecko data</a>. Full guide: <a className="underline" href="/llms.txt">/llms.txt</a>. Agents can call <Mono>GET /api/health</Mono>, <Mono>/api/chains</Mono>, <Mono>/api/coingecko</Mono>, <Mono>/api/risk/{"{market}"}</Mono>, <Mono>POST /api/demo/run</Mono>, <Mono>GET /api/verify</Mono> and <Mono>GET /api/mainnet/simulate?trader={"{wallet}"}</Mono> (dry run, never spends). Writes that touch an account (guard settings, positions) need a wallet-signed message; setup and revoke are wallet-signed transactions.</p>
         </Section>

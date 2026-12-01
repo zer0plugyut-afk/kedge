@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  Kedge tokens: FHE Safe / Kite visual system, plus trading colours
+  Kedge tokens: typography and trading colours
   paper   #FCFCFD  page background
   ink     #000000  primary text, nav pill, primary button
   haze    #8C9199  secondary text (cool grey, sits well on sky)

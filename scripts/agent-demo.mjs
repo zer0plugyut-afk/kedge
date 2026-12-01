@@ -44,7 +44,7 @@ if (!acct.velocity.exists) {
   const sent = await api("/api/tx/send", { wallet, kind: "setup", tx: Buffer.from(t.serialize()).toString("base64") });
   console.log("setup", sent.url);
 }
-const guard = { enabled: true, warnHealth: 50, triggerHealth: 30, maxLiqProbability: 0.15, horizonMin: 60, targetHealth: 55, maxTopUp: 10, dailyCap: 30, cooldownMin: 10, sourceChain: "near-testnet", shadowPct: 0 };
+const guard = { enabled: true, warnHealth: 50, triggerHealth: 30, maxLiqProbability: 0.15, horizonMin: 60, targetHealth: 55, maxTopUp: 10, dailyCap: 30, cooldownMin: 10, sourceChain: "near-testnet", fundingSource: "reserve", fallbackToReserve: true, evmAddress: null, evmAllowanceCap: 50, shadowPct: 0 };
 console.log("guard", (await api("/api/guard", signed(kp, "save-guard", guard))).guard ? "saved" : "?");
 acct = await api(`/api/account/${wallet}`);
 if (!acct.positions.some((p) => p.closed_at === null)) {

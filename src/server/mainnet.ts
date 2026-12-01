@@ -173,7 +173,7 @@ export async function simulateMainnet(trader: string, origin: MainnetOrigin = "b
         "NEAR Intents 1Click quotes with dry: true (no deposit address, no payment)",
       ],
       needsFunds: [
-        "A per-user allowance so the keeper can pull USDC from the trader's own wallet (not a Kedge custodial reserve)",
+        "The same per-user capped approve on mainnet USDC (already built on testnet; this mode never spends on mainnet)",
         "A Velocity mainnet deposit-only delegate, granted by the trader",
         "Live NEAR Intents settlement (dry: false) and a Solana USDC → Velocity margin deposit",
         "Mainnet RPC sends and any oracle or program fees",
