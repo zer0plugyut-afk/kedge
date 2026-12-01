@@ -4,12 +4,12 @@ Two audiences: agents that want to **use** Kedge through its API, and agents tha
 
 ## Try it as an agent
 
-Base URL: `https://kedge-production.up.railway.app` (or `http://localhost:3000` locally). No API key for reads. Every page in the app is built from these endpoints.
+Base URL: `http://localhost:3000` (or `KEDGE_URL=<your-deploy-url>`). No API key for reads. Every page in the app is built from these endpoints.
 
 ### 1. Confirm the service and CoinGecko are live
 
 ```bash
-H=https://kedge-production.up.railway.app
+H=${KEDGE_URL:-http://localhost:3000}
 curl -s $H/api/health | jq '{ok, keeper: .keeper.cycles, coingecko: .coingecko}'
 curl -s $H/api/chains | jq '{live, evmReserve, chains: [.chains[] | {id, live, usdc, note}]}'
 curl -s $H/api/coingecko | jq '{attribution, originCalls, cacheHits, endpoints: [.endpoints[].path]}'
@@ -51,7 +51,7 @@ curl -s "$H/api/log/$DEMO?limit=8" | jq '.events[] | {at, title}'
 KEDGE_URL=$H node scripts/agent-demo.mjs
 ```
 
-Faucet → one-tx setup (account, deposit, delegate) → signed `save-guard` → signed `open-position` → read account and log. Details of the signed-message format are in [`/llms.txt`](https://kedge-production.up.railway.app/llms.txt).
+Faucet → one-tx setup (account, deposit, delegate) → signed `save-guard` → signed `open-position` → read account and log. Details of the signed-message format are in [`public/llms.txt`](public/llms.txt) (served at `/llms.txt`).
 
 ### 6. One-shot check of every agent endpoint
 

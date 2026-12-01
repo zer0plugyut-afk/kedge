@@ -1,12 +1,11 @@
-<p align="center"><img src="docs/shots/landing-light.png" alt="Kedge landing: long-tail perps liquidate in minutes, Kedge gets margin there first" width="760"></p>
+<p align="center"><img src="docs/shots/landing-top-light.png" alt="Kedge landing (light): long-tail perps liquidate in minutes, Kedge gets margin there first. Live on Velocity devnet, with testnet top-ups from multiple chains." width="760"></p>
 
 # Kedge
 
 Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko — not just a price, but the aggregate USD price versus each Orca, Meteora and Raydium pool, pool depth, 15-minute trade flow, OHLC-history volatility, and [Phoenix](https://docs.phoenix.trade) funding — every 15 seconds, and when the odds of liquidation climb it pulls USDC through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain.
 
-- **Live app:** https://kedge-production.up.railway.app
-- **30 seconds:** open the live app (you're on the public demo account) → Replay a crash → watch the 10 Oct 2025 FARTCOIN long get liquidated without the guard and survive with it, with four real testnet receipts.
-- **For agents:** [llms.txt](https://kedge-production.up.railway.app/llms.txt) · [AGENTS.md](AGENTS.md) · `KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-check.mjs`
+- **30 seconds:** after `npm run dev`, open the app (you're on the public demo account) → Replay a crash → watch the 10 Oct 2025 FARTCOIN long get liquidated without the guard and survive with it, with four real testnet receipts.
+- **For agents:** [llms.txt](public/llms.txt) · [AGENTS.md](AGENTS.md) · `KEDGE_URL=http://localhost:3000 node scripts/agent-check.mjs`
 
 Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_source=kedge&utm_medium=referral).
 
@@ -27,7 +26,6 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 - [Verified on testnet](#verified-on-testnet)
 - [API for agents](#api-for-agents)
 - [Run it yourself](#run-it-yourself)
-- [Screenshots](#screenshots)
 - [Attribution](#attribution)
 
 ## What it is
@@ -45,6 +43,18 @@ One keeper serves every user. It is a single process that, every 15 seconds, rea
 | **Phoenix watch** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX (mainnet only). Kedge watches it read-only, priced by CoinGecko. |
 | **CoinGecko data** | A live panel of which endpoint feeds which decision, with numbers from this cycle: `/app/data`. |
 
+
+<p align="center"><img src="docs/shots/app.png" alt="Kedge overview on the demo account: a guarded FARTCOIN long, live CoinGecko price, health, liquidation odds, and the markets table" width="760"></p>
+
+<p align="center"><img src="docs/shots/walkthrough.png" alt="First-time walkthrough after connecting a wallet: a Velocity account is owned by you, and Set up guard creates it unless one already exists" width="760"></p>
+
+<p align="center"><img src="docs/shots/landing-top.png" alt="Kedge landing in dark mode, with the same hero and live keeper stats" width="760"></p>
+
+| Decision log (light) | Decision log (dark) |
+| --- | --- |
+| [![Decision log, light](docs/shots/log-light.png)](docs/shots/log-light.png) | [![Decision log, dark](docs/shots/log-dark.png)](docs/shots/log-dark.png) |
+
+
 ## Hackathon
 
 Built for **Superteam × CoinGecko "Long Tail" — Trading & Financial Markets with CoinGecko Data** (1–15 Dec 2026).
@@ -58,7 +68,7 @@ This is a new project, started 1 Dec 2026. The repo stays private until submissi
 | Criterion (from the listing) | How Kedge meets it |
 | --- | --- |
 | **Usefulness** — a real problem for a specific user, something they'd use next week | A perp trader on a long-tail market who cannot sit on the book. Caps, a revoke button, and a deposit-only delegate are the product, not a dashboard of prices. |
-| **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range` (including history as far as CoinGecko keeps it (BTC daily OHLC from 2013, SOL from 2020)). Live map: [`/app/data`](https://kedge-production.up.railway.app/app/data). |
+| **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range` (including history as far as CoinGecko keeps it (BTC daily OHLC from 2013, SOL from 2020)). Live map: `/app/data`. |
 | **Execution** — works end to end, a judge can run it from the README | Live app, this README, `.env.example`, `npm test` (12 tests on the pure engine), `node scripts/agent-check.mjs` and `scripts/agent-demo.mjs`. |
 | **Solana integration** — onchain data, wallets, programs | Wallet Standard connect; server-built v0 transactions; Velocity devnet account, faucet, delegate and deposit; browser never talks to an RPC. |
 | **Design and demo** — clear UX and a clear 3-minute story | Landing, frosted sidebar, light/dark, the crash replay with receipts. Demo outline is in the submission notes; the shortest path is Replay a crash. |
@@ -66,7 +76,7 @@ This is a new project, started 1 Dec 2026. The repo stays private until submissi
 
 ## How CoinGecko API is used
 
-All calls go through `src/server/coingecko.ts`: **Pro base** `https://pro-api.coingecko.com/api/v3`, header **`x-cg-pro-api-key`**, server-side cache shared by the keeper and every page. The browser never holds the key or talks to CoinGecko. Live inventory: [`GET /api/coingecko`](https://kedge-production.up.railway.app/api/coingecko) and the [CoinGecko data page](https://kedge-production.up.railway.app/app/data).
+All calls go through `src/server/coingecko.ts`: **Pro base** `https://pro-api.coingecko.com/api/v3`, header **`x-cg-pro-api-key`**, server-side cache shared by the keeper and every page. The browser never holds the key or talks to CoinGecko. Live inventory: `GET /api/coingecko` and the CoinGecko data page at `/app/data`.
 
 | Endpoint | Used for |
 | --- | --- |
@@ -80,6 +90,12 @@ All calls go through `src/server/coingecko.ts`: **Pro base** `https://pro-api.co
 | `/derivatives/exchanges/phoenix` | Funding rate and open interest per market |
 
 WebSocket is **not** used. A 15-second keeper already shares a 10-second REST cache; a socket would not change a decision and would add a second live connection on a single Railway replica.
+
+
+<p align="center"><img src="docs/shots/landing-reads-market.png" alt="How Kedge reads the market: five CoinGecko signals as cards feeding decide(), plus individual DEX pool prices versus the aggregate" width="760"></p>
+
+<p align="center"><img src="docs/shots/data.png" alt="CoinGecko data page: which endpoint feeds which decision, with live numbers from this cycle and monospace endpoint paths" width="760"></p>
+
 
 ## How Solana is used
 
@@ -132,7 +148,9 @@ The in-app **Testnet / Mainnet** switch (top bar, persisted as `kedge:network`) 
 | Allowance | Shared custodial testnet reserves | A per-user allowance in the trader's own wallet (not built — it would require funds) |
 | RPC / program | No mainnet sends. Velocity program id is `vELoC1audYbSYVRXn1vPaV8Axoa9oU6BYmNGZZBDZ1P` on both networks (separate deployments). | Sends would use Solana mainnet-beta RPC |
 
-Agent: `curl -s 'https://kedge-production.up.railway.app/api/mainnet/simulate?trader=<wallet>'`. In the app: `/app/mainnet`.
+Agent: `curl -s "$KEDGE_URL/api/mainnet/simulate?trader=<wallet>"` (set `KEDGE_URL` to `http://localhost:3000` or `<your-deploy-url>`). In the app: `/app/mainnet`.
+
+<p align="center"><img src="docs/shots/mainnet.png" alt="Mainnet dry run in the app: the top bar is on Mainnet, the dry-run banner is visible, and nothing is signed, sent, or spent" width="760"></p>
 
 ## Architecture
 
@@ -195,7 +213,7 @@ Velocity deposits from the FARTCOIN replay:
 
 ## API for agents
 
-No key needed to read. Base: `https://kedge-production.up.railway.app`.
+No key needed to read. Set `H=http://localhost:3000` (or `H=<your-deploy-url>`).
 
 ```bash
 curl -s $H/api/health
@@ -221,13 +239,7 @@ npm run dev                  # http://localhost:3000
 
 Needs Node 24 (`node:sqlite`). The reserves need Tidepool test USDC (NEAR and EVM); the keeper needs devnet SOL. Never commit keys.
 
-## Screenshots
-
-| Landing | App (demo account) |
-| --- | --- |
-| [![Landing](docs/shots/landing-light.png)](docs/shots/landing-light.png) | [![App](docs/shots/app-light.png)](docs/shots/app-light.png) |
-| [![CoinGecko data](docs/shots/coingecko-data-light.png)](docs/shots/coingecko-data-light.png) | [![Replay (10 Oct crash, real receipts)](docs/shots/replay-dark.png)](docs/shots/replay-dark.png) |
-| [![Docs](docs/shots/docs-light.png)](docs/shots/docs-light.png) | |
+<p align="center"><img src="docs/shots/docs.png" alt="In-app Docs: what's real, what's paper, and how a top-up walks from a Tidepool-supported chain to Velocity" width="760"></p>
 
 ## Attribution
 

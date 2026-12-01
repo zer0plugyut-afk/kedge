@@ -2,9 +2,8 @@
 
 > Liquidation guard for long-tail perps on Velocity (a Solana perp DEX, forked from Drift). Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC from any Tidepool-supported chain → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into that user's Velocity account by Kedge's keeper acting as a deposit-only delegate. One keeper serves every user; settings, caps, budget and the decision log are per wallet, and a top-up only ever lands in that user's account. Phoenix (https://docs.phoenix.trade) is watched read-only (mainnet only). Testnet only. Data provided by CoinGecko API.
 
-Live: https://kedge-production.up.railway.app
-Docs: https://kedge-production.up.railway.app/app/docs
-CoinGecko endpoint map: https://kedge-production.up.railway.app/app/data
+Docs: /app/docs
+CoinGecko endpoint map: /app/data
 Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
 
 ## What's real vs simulated
@@ -15,20 +14,21 @@ Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.m
 
 ## Try it as an agent
 
-No auth for reads. Base: https://kedge-production.up.railway.app
+No auth for reads. Set a base URL, then:
 
-    curl -s https://kedge-production.up.railway.app/api/health
-    curl -s https://kedge-production.up.railway.app/api/chains
-    curl -s https://kedge-production.up.railway.app/api/coingecko
-    curl -s https://kedge-production.up.railway.app/api/coingecko/signals?market=FARTCOIN
-    curl -s "https://kedge-production.up.railway.app/api/coingecko/ohlc?market=SOL&days=max"
-    curl -s https://kedge-production.up.railway.app/api/coingecko/trades?market=FARTCOIN
-    curl -s https://kedge-production.up.railway.app/api/risk/FARTCOIN
-    curl -s -X POST https://kedge-production.up.railway.app/api/demo/run
-    curl -s https://kedge-production.up.railway.app/api/verify
-    curl -s 'https://kedge-production.up.railway.app/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z'  # dry run, never spends
+    H=${KEDGE_URL:-http://localhost:3000}   # or H=<your-deploy-url>
+    curl -s $H/api/health
+    curl -s $H/api/chains
+    curl -s $H/api/coingecko
+    curl -s $H/api/coingecko/signals?market=FARTCOIN
+    curl -s "$H/api/coingecko/ohlc?market=SOL&days=max"
+    curl -s $H/api/coingecko/trades?market=FARTCOIN
+    curl -s $H/api/risk/FARTCOIN
+    curl -s -X POST $H/api/demo/run
+    curl -s $H/api/verify
+    curl -s "$H/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z"  # dry run, never spends
 
-One-shot: `KEDGE_URL=https://kedge-production.up.railway.app node scripts/agent-check.mjs`
+One-shot: `KEDGE_URL=${KEDGE_URL:-http://localhost:3000} node scripts/agent-check.mjs`
 Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… node scripts/agent-demo.mjs`
 
 ## CoinGecko endpoints (all used, none ornamental)
