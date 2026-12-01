@@ -2,7 +2,7 @@
 
 # Kedge
 
-Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko price, volatility, Solana pool depth and trades, and [Phoenix](https://docs.phoenix.trade) funding every 15 seconds, and when the odds of liquidation climb it pulls USDC through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. It does not matter where your funds sit (NEAR, Base, Arbitrum or Ethereum testnets).
+Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko price, volatility, Solana pool depth and trades, and [Phoenix](https://docs.phoenix.trade) funding every 15 seconds, and when the odds of liquidation climb it pulls USDC through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain.
 
 - **Live app:** https://kedge-production.up.railway.app
 - **30 seconds:** open the live app (you're on the public demo account) → Replay a crash → watch the 10 Oct 2025 FARTCOIN long get liquidated without the guard and survive with it, with four real testnet receipts.
@@ -33,11 +33,13 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 
 A trader on a memecoin or new-listing perp cannot reliably top up margin by hand when the pool moves. Kedge watches the position and, if health or liquidation odds cross the line the trader set, adds margin automatically — capped, logged, and reversible (revoke the delegate in one transaction).
 
+One keeper serves every user. It is a single process that, every 15 seconds, reads CoinGecko once per market and then walks each open position. Guard settings, caps, daily budget and the decision log are **per wallet**. When a top-up fires, the dUSDT is deposited only into **that user's** Velocity account (deposit-only delegate). Another user's account is never credited, and one user's caps never apply to someone else.
+
 | | |
 | --- | --- |
 | **Guard** | Every 15 s: health, liquidation price, and the odds of touching it within an hour. σ is scaled up for thin or fast-moving Orca / Meteora / Raydium pools, and for a burst of sells on the lead pool. |
-| **Top-up** | Built for NEAR Intents. On testnet: USDC on NEAR, Base, Arbitrum or Ethereum → [Tidepool](https://www.usetidepool.tech) → dUSDT on Solana devnet → Velocity deposit, ~30–60 s, receipts on every hop. It does not matter where the funds sit. |
-| **Log** | Every decision keeps its CoinGecko inputs; every top-up keeps its transactions. |
+| **Top-up** | Built for NEAR Intents. On testnet, [Tidepool](https://www.usetidepool.tech) routes test USDC from any Tidepool-supported chain → dUSDT on Solana devnet → Velocity deposit, ~30–60 s, receipts on every hop. |
+| **Log** | Per user: every decision keeps its CoinGecko inputs; every top-up keeps its transactions. |
 | **Replay / backtest** | 5-minute pool candles through a recorded crash, or up to years of CoinGecko history (hourly to 90 days, daily beyond, as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020). |
 | **Phoenix watch** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX (mainnet only). Kedge watches it read-only, priced by CoinGecko. |
 | **CoinGecko data** | A live panel of which endpoint feeds which decision, with numbers from this cycle: `/app/data`. |
@@ -122,7 +124,7 @@ kedge/
 flowchart LR
   CG[CoinGecko Pro API] -->|price, σ, pools, trades, funding, OHLC| API[Kedge server]
   API -->|every 15s decide| K[Keeper]
-  SRC[NEAR / Base / Arb / Eth test USDC] -->|pay quote| TP[Tidepool / NEAR Intents testnet]
+  SRC[Any Tidepool-supported chain] -->|pay quote| TP[Tidepool / NEAR Intents testnet]
   K -->|quote, wait| TP
   TP -->|dUSDT on Solana devnet| K
   K -->|deposit as delegate| V[Velocity devnet]
@@ -138,7 +140,7 @@ src/app/app/       Overview, Positions, Guard, Log, Replay, Backtest, Phoenix, C
 scripts/           agent-demo.mjs (throwaway wallet, full flow) and agent-check.mjs (hits every agent endpoint)
 ```
 
-The keeper starts from `instrumentation.ts` and logs a decision when its action changes (heartbeat every 30 min). Top-ups run through a single queue.
+The keeper starts from `instrumentation.ts` and logs a decision when its action changes (heartbeat every 30 min). One keeper serves all users: settings, caps, budget and logs are per wallet, and a top-up only ever lands in that user's Velocity account. Top-ups run through a single queue.
 
 ## What's real, what's simulated
 
@@ -146,13 +148,13 @@ The keeper starts from `instrumentation.ts` and logs a decision when its action 
 | --- | --- |
 | CoinGecko data | Real, live Pro API |
 | Velocity account, collateral, delegate | Real, Solana devnet |
-| Top-ups (NEAR / Base / Arb / Eth → Tidepool → Solana → Velocity) | Real testnet transactions |
+| Top-ups (Tidepool-supported source chain → Tidepool → Solana → Velocity) | Real testnet transactions |
 | Positions | **Paper**: opened at the live CoinGecko price, margined by real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale ([proof](https://explorer.solana.com/tx/2FBaC8sjxqMZrp6Kzz3KpE2fVGuT1ysKiePomGJkTTh2Tb48Zrcvpz65Nz8PoqozhWxhfG81ZKqELrEz6sPQMniN?cluster=devnet)) |
 | Shadow price | Simulated on request, labelled |
 | Crash replay | Historical CoinGecko candles; top-ups real or simulated, labelled |
 | Backtest | Historical closes, bridging modelled as a one-bar delay |
-| Source-chain allowance | Custodial testnet reserve (`kedge-reserve.testnet`); caps enforced by the keeper. Mainnet design: funds stay in the user's wallet behind a cap |
-| Source chains | Live: NEAR testnet, Base Sepolia, Arbitrum Sepolia, Ethereum Sepolia. Other Tidepool chains are listed with why they are not live (`GET /api/chains`) |
+| Source-chain allowance | Shared custodial testnet reserves (NEAR and EVM); **per-user** caps enforced by the keeper. Each top-up lands only in that user's Velocity account. Mainnet design: funds stay in the user's wallet behind a cap |
+| Source chains | Users can fund their guard from any Tidepool-supported chain. This deployment has settled test USDC from NEAR, Base, Arbitrum and Ethereum (receipts below). `GET /api/chains` lists every chain Tidepool exposes, including any not yet funded or wired, and why |
 | WebSocket | Not used (see above) |
 
 Paper trading is explicitly allowed by the hackathon FAQ ("Mainnet or devnet? Either. Paper trading is fine as well.").
@@ -195,13 +197,13 @@ curl -s $H/api/verify                     # re-reads those txs on chain
 ## Run it yourself
 
 ```bash
-cp .env.example .env.local   # COINGECKO_API_KEY, keeper/demo keys, NEAR reserve, EVM_RESERVE_KEY
+cp .env.example .env.local   # COINGECKO_API_KEY, keeper/demo keys, NEAR and EVM reserve keys
 npm install
 npm test && npm run typecheck
 npm run dev                  # http://localhost:3000
 ```
 
-Needs Node 24 (`node:sqlite`). The NEAR reserve needs Tidepool test USDC; the keeper needs devnet SOL. Never commit keys.
+Needs Node 24 (`node:sqlite`). The reserves need Tidepool test USDC (NEAR and EVM); the keeper needs devnet SOL. Never commit keys.
 
 ## Screenshots
 

@@ -47,7 +47,7 @@ export const SOURCE_CHAINS: SourceChain[] = [
     short: "NEAR",
     family: "near",
     live: true,
-    note: "The original source: test USDC on the NEAR reserve, paid with a storage + ft_transfer.",
+    note: "Test USDC on the NEAR reserve, paid with a storage + ft_transfer. One of the Tidepool-supported source chains.",
     usdc: usdc("nep141:usdc.tidepool-sandbox.testnet", "usdc.tidepool-sandbox.testnet"),
     explorerTx: (h) => `https://testnet.nearblocks.io/txns/${h}`,
     explorerAddr: (a) => `https://testnet.nearblocks.io/address/${a}`,

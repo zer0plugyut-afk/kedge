@@ -1,6 +1,6 @@
 # Kedge
 
-> Liquidation guard for long-tail perps on Velocity (a Solana perp DEX, forked from Drift). Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC on NEAR testnet, Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into the user's Velocity account by Kedge's keeper acting as a deposit-only delegate. It does not matter where the funds sit. Phoenix (https://docs.phoenix.trade) is watched read-only (mainnet only). Testnet only. Data provided by CoinGecko API.
+> Liquidation guard for long-tail perps on Velocity (a Solana perp DEX, forked from Drift). Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin cross-chain through NEAR Intents: test USDC from any Tidepool-supported chain → Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) → dUSDT on Solana devnet → deposited into that user's Velocity account by Kedge's keeper acting as a deposit-only delegate. One keeper serves every user; settings, caps, budget and the decision log are per wallet, and a top-up only ever lands in that user's account. Phoenix (https://docs.phoenix.trade) is watched read-only (mainnet only). Testnet only. Data provided by CoinGecko API.
 
 Live: https://kedge-production.up.railway.app
 Docs: https://kedge-production.up.railway.app/app/docs
@@ -8,7 +8,7 @@ CoinGecko endpoint map: https://kedge-production.up.railway.app/app/data
 Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
 
 ## What's real vs simulated
-- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, every top-up hop (origin-chain tx on NEAR or an EVM testnet, Tidepool settlement, Solana payout, Velocity deposit).
+- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, every top-up hop (origin-chain tx on a Tidepool-supported chain, Tidepool settlement, Solana payout, Velocity deposit into that user's account only).
 - Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
 - Simulated on request, always labelled: shadow price, crash-replay prices.
 - POST /api/demo/run is demo output: a narrated historical crash plus real receipts from a past live replay. It does not execute a new top-up (executedLive: false).

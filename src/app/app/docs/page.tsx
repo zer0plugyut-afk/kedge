@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Docs · Kedge", description: "How Ke
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "overview", title: "How it works", icon: "anchor" },
+  { id: "keeper-users", title: "One keeper, every user", icon: "robot" },
   { id: "venues", title: "Supported venues", icon: "live" },
   { id: "account", title: "Your Velocity account", icon: "wallet" },
   { id: "delegate", title: "Delegate access", icon: "key" },
@@ -46,19 +47,24 @@ export default function Docs() {
         </header>
 
         <Section id="overview" title="How it works" icon="anchor">
-          <p>Long-tail perps (memecoins, new listings) move 10–30% in minutes and their pools are thin, so a position can go from fine to liquidated before you see it. Kedge watches the position with CoinGecko data and, when the risk crosses your line, adds margin from another chain before the liquidation price is reached.</p>
+          <p>Long-tail perps (memecoins, new listings) move 10–30% in minutes and their pools are thin, so a position can go from fine to liquidated before you see it. Kedge watches the position with CoinGecko data and, when the risk crosses your line, adds margin from any Tidepool-supported chain before the liquidation price is reached.</p>
           <FlowDiagram
             labels={["every 15 s", "if odds or health cross", "about a minute", "deposit as delegate"]}
             nodes={[
               { icon: "pulse", title: "CoinGecko signals", sub: "price, 5-min volatility, Orca / Meteora / Raydium pools, Phoenix funding", tone: "sky" },
               { icon: "robot", title: "Keeper decides", sub: "health, liquidation odds, your caps", tone: "ink" },
-              { icon: "bridge", title: "NEAR Intents", sub: "on testnet: Tidepool, USDC from NEAR or an EVM testnet → dUSDT on Solana" },
+              { icon: "bridge", title: "NEAR Intents", sub: "on testnet: Tidepool, USDC from any Tidepool-supported chain → dUSDT on Solana" },
               { icon: "coins", title: "Keeper receives", sub: "dUSDT lands in the keeper's Solana wallet" },
               { icon: "shield", title: "Margin lands", sub: "deposited into your Velocity account as delegate", tone: "tail" },
             ]}
           />
         </Section>
 
+
+
+        <Section id="keeper-users" title="One keeper, every user" icon="robot">
+          <p>One keeper serves every user. It is a single process that, every 15 seconds, reads CoinGecko once per market (shared cache) and then walks each open position. Guard settings, caps, daily budget and the decision log are <b>per wallet</b>. When a top-up fires, the keeper receives dUSDT and deposits it only into <b>that user's</b> Velocity account, as a deposit-only delegate. Another user's account is never credited, and one user's caps never apply to someone else.</p>
+        </Section>
 
         <Section id="venues" title="Supported venues" icon="live">
           <p>Kedge names its perp venues clearly. Trading and top-ups run on one; the other is watched read-only.</p>
@@ -111,7 +117,7 @@ export default function Docs() {
           <p>A top-up spends USDC on the source chain. Kedge caps that spend twice: <b>max per top-up</b> (≤ 50) and a <b>rolling 24-hour cap</b> (≤ 200), both chosen by you and checked by the keeper before it asks Tidepool for a quote. A cooldown stops repeat top-ups on the same move.</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Box title="This testnet build (honest version)" icon="warning" tone="warn">
-              One shared reserve, <Mono>kedge-reserve.testnet</Mono>, holds test USDC and pays every top-up. Your caps are enforced by Kedge's keeper, so on testnet you're trusting Kedge's code with Kedge's own test funds, never yours.
+              Shared testnet reserves (NEAR and EVM) pay every top-up. Caps, budget and the decision log are per wallet, and a deposit only ever lands in that user's Velocity account. On testnet you're trusting Kedge's code with Kedge's own test funds, never yours.
             </Box>
             <Box title="On mainnet (the design)" icon="shield">
               The source funds stay in your wallet. You grant a capped allowance instead: an ERC-20 <Mono>approve</Mono> for exactly the cap on Base, or a NEAR function-call key limited to <Mono>ft_transfer</Mono> with a fixed allowance. The keeper can only spend up to that, and you can zero it at any time.
@@ -164,7 +170,7 @@ export default function Docs() {
         </Section>
 
         <Section id="topup" title="The cross-chain top-up" icon="bridge">
-          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents. It does not matter where your funds sit: the guard's source chain can be NEAR testnet, Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia. Tidepool lists other chains too; those that are not a live Kedge reserve are named, with the reason, in the source-chain picker and at <Mono>GET /api/chains</Mono>.</p>
+          <p>The top-up is built for NEAR Intents. On testnet it runs on <a href="https://www.usetidepool.tech" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool</a>, a free testnet version of NEAR Intents. You can fund your guard from any Tidepool-supported chain: pick it when you set up the guard, and Tidepool routes test USDC to Velocity dUSDT on Solana devnet. This deployment has settled top-ups from NEAR, Base, Arbitrum and Ethereum (receipts in the log and at <Mono>GET /api/verify</Mono>). Every chain Tidepool exposes is listed, with an honest note if it is not yet funded or wired, in the source-chain picker and at <Mono>GET /api/chains</Mono>.</p>
           <NumberedSteps
             steps={[
               { title: "Quote", body: <>Kedge asks Tidepool for an exact-input quote: test USDC on the source chain you picked → Velocity dUSDT on Solana devnet, paid to the keeper. Receipt: the swap's status record.</> },
@@ -203,12 +209,12 @@ export default function Docs() {
               <tbody className="[&_td]:border-t [&_td]:border-ink/[0.05] [&_td]:py-2 [&_td]:pr-3 [&_td]:align-top">
                 <Row a="CoinGecko data" s="real" d="Live Pro API, cached server-side." />
                 <Row a="Velocity account, collateral, delegate" s="real" d="Solana devnet, your wallet signs." />
-                <Row a="Top-ups (source chain → Tidepool → Solana → Velocity)" s="real" d="Testnet transactions from NEAR, Base, Arbitrum or Ethereum, linked in the log." />
+                <Row a="Top-ups (Tidepool-supported chain → Tidepool → Solana → Velocity)" s="real" d="Testnet transactions from the source chain you picked, linked in the log. Proven on NEAR, Base, Arbitrum and Ethereum." />
                 <Row a="Positions" s="paper" d={<>Opened at the live CoinGecko price, margined by your real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale (<a className="underline" href={tx(PROOFS.staleOracle)} target="_blank" rel="noreferrer">proof</a>).</>} />
                 <Row a="Shadow price" s="simulated" d="Optional shift of the price the keeper sees, to rehearse a dump. Labelled wherever it's on." />
                 <Row a="Replay a crash" s="simulated prices" d="Historical CoinGecko candles; top-ups can be real or simulated and are labelled." />
                 <Row a="Phoenix watch" s="real, read-only" d="Mainnet, public API, nothing signed." />
-                <Row a="Source-chain allowance" s="custodial on testnet" d="One Kedge reserve; caps enforced by the keeper. See above." />
+                <Row a="Source-chain allowance" s="custodial on testnet" d="Shared testnet reserves; per-user caps enforced by the keeper. Each top-up lands only in that user's Velocity account." />
               </tbody>
             </table>
           </div>

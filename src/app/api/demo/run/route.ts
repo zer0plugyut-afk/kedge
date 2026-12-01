@@ -24,7 +24,7 @@ export const POST = route(async () => {
     title: "FARTCOIN, 10 Oct 2025 — guarded vs unguarded, with real testnet top-ups",
     scenario: "fartcoin-2025-10-10",
     ranAt: "2026-12-01T17:28:00Z",
-    note: "Historical CoinGecko 5-minute Raydium candles. The four top-ups are real Solana devnet and NEAR testnet transactions from a live replay on 1 Dec 2026. Calling this endpoint does not execute a new top-up and does not start a replay.",
+    note: "Historical CoinGecko 5-minute Raydium candles. The four top-ups in this story are real Solana devnet and NEAR testnet transactions from a live replay on 1 Dec 2026. Later EVM-source top-ups are cataloged at GET /api/verify. Calling this endpoint does not execute a new top-up and does not start a replay.",
     outcome: { unguarded: "liquidated", unguardedAt: "2025-10-10T21:10:00Z", unguardedPrice: 0.4448, guarded: "survived", topUps: FARTCOIN_REPLAY_TOPUPS.length, spent, endPrice: 0.3463, endMargin: 106.33, endHealth: 88.8 },
     story,
     topUps: FARTCOIN_REPLAY_TOPUPS,

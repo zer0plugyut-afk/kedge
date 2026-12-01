@@ -47,9 +47,9 @@ export function SourceChainPicker({ value, onChange, disabled }: { value: Source
           );
         })}
       </div>
-      <p className="mt-2 text-[12px] leading-[17px] text-muted">It doesn't matter where the test USDC sits: Tidepool routes it to Velocity dUSDT on Solana devnet. Live today: {live.map((c) => c.short).join(", ")}.</p>
+      <p className="mt-2 text-[12px] leading-[17px] text-muted">You can fund your guard from any Tidepool-supported chain. Tidepool routes test USDC to Velocity dUSDT on Solana devnet. Settling on this deployment: {live.map((c) => c.short).join(", ")}.</p>
       <details className="mt-2 text-[12px] text-muted">
-        <summary className="cursor-pointer select-none text-ink/70 hover:text-ink">Chains Tidepool lists that Kedge does not fund yet</summary>
+        <summary className="cursor-pointer select-none text-ink/70 hover:text-ink">Other Tidepool chains, and why they are not selectable yet</summary>
         <ul className="mt-2 space-y-1.5">
           {later.map((c) => (
             <li key={c.id} className="leading-[17px]">

@@ -85,7 +85,7 @@ function Limits({ deposit, setDeposit, g, setG, sourceChain, setSourceChain, acc
       <SourceChainPicker value={sourceChain} onChange={setSourceChain} />
       <ul className="space-y-1.5 rounded-2xl bg-well px-4 py-3 text-[12.5px] leading-[18px] text-muted">
         <li className="flex gap-2"><Icon name="lock" size={14} className="mt-0.5 text-ink/60" />Kedge becomes a delegate that can deposit into your <VelocityLink>Velocity</VelocityLink> account. The program refuses its withdrawals.</li>
-        <li className="flex gap-2"><Icon name="bridge" size={14} className="mt-0.5 text-ink/60" />Top-ups come from test USDC on your chosen source chain through Tidepool, at most {m || "–"} each and {c || "–"} a day. It does not matter where the funds sit.</li>
+        <li className="flex gap-2"><Icon name="bridge" size={14} className="mt-0.5 text-ink/60" />You can fund your guard from any Tidepool-supported chain. Top-ups come through Tidepool from the source you pick, at most {m || "–"} each and {c || "–"} a day, and land only in this Velocity account.</li>
         <li className="flex gap-2"><Icon name="x-circle" size={14} className="mt-0.5 text-ink/60" />Revoke any time on the Guard page; one signature removes the delegate.</li>
       </ul>
       <button type="button" disabled={bad} onClick={onNext} className="btn-ink inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">

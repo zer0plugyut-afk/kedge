@@ -52,7 +52,7 @@ export default function Landing() {
               Long-tail perps liquidate in minutes. <span className="text-ink/40">Kedge gets margin there first.</span>
             </h1>
             <p className="mt-5 max-w-[52ch] text-[16.5px] leading-[25px] text-ink/65">
-              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. It does not matter where your funds sit — NEAR, Base, Arbitrum or Ethereum testnets. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
+              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from another chain through NEAR Intents and lands it as margin, as a deposit-only delegate. You can fund your guard from any Tidepool-supported chain. On testnet that top-up runs on <TidepoolLink />, a free testnet version of NEAR Intents. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Button href="/app" variant="primary" size="lg" icon="play">See the live demo</Button>
@@ -76,7 +76,7 @@ export default function Landing() {
         <section className="grid grid-cols-2 gap-2.5 md:grid-cols-5" aria-label="Live status">
           <Strip icon="robot" label="Keeper" value={s ? `cycle ${s.keeper.cycles}` : "…"} sub={s ? `last ${ago(s.keeper.lastCycle)}` : ""} live />
           <Strip icon="pulse" label="Markets watched" value={markets.data ? String(markets.data.length) : "…"} sub="3 majors + long tail" />
-          <Strip icon="bridge" label="Top-up reserve" value={s ? `${num(s.treasury.reserveUsdc, 0)} USDC` : "…"} sub="NEAR + EVM testnets" />
+          <Strip icon="bridge" label="Top-up reserve" value={s ? `${num(s.treasury.reserveUsdc, 0)} USDC` : "…"} sub="Tidepool source chains" />
           <Strip icon="bolt" label="Recent top-ups" value={s ? String(s.recentTopUps.filter((t) => t.status === "done").length) : "…"} sub="with receipts" />
           <Strip icon="live" label="CoinGecko calls" value={s ? num(s.coingeckoCalls, 0) : "…"} sub="since boot, cached" />
         </section>
@@ -86,7 +86,7 @@ export default function Landing() {
           <div className="grid gap-3 md:grid-cols-3">
             <Card icon="trend-down" title="10–30% in an hour" body="Memecoin perps routinely drop that far in a single candle. At 5× a 20% move is the whole margin." />
             <Card icon="faucet" title="Thin pools move first" body="Long-tail prices come from a few Orca, Meteora and Raydium pools. A single sell can gap the oracle past your stop." />
-            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC might sit on NEAR, Base, Arbitrum or Ethereum. Bridging by hand takes longer than the liquidation. Kedge moves it for you." />
+            <Card icon="clock" title="Margin sits on the wrong chain" body="Your spare USDC can sit on any Tidepool-supported chain. Bridging by hand takes longer than the liquidation. Kedge moves it for you." />
           </div>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <Fact big="14 → 5" text="Liquidations of a FARTCOIN 5× long over the last 60 days, opened every 12 hours: without a guard, then with Kedge's rules. Hourly CoinGecko history." href="/app/backtest" cta="Run the backtest" />
@@ -100,7 +100,7 @@ export default function Landing() {
             {([
               { icon: "pulse" as const, title: "CoinGecko signals", body: "Price, 5-minute volatility, pool depth on Orca / Meteora / Raydium, and Phoenix funding, read once per market and shared." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
-              { icon: "bridge" as const, title: "Cross-chain top-up", body: <>It does not matter where your funds sit. Built for NEAR Intents; on testnet the swap runs on <TidepoolLink />: test USDC on NEAR, Base, Arbitrum or Ethereum → Velocity dUSDT on Solana, in about a minute.</> },
+              { icon: "bridge" as const, title: "Cross-chain top-up", body: <>You can fund your guard from any Tidepool-supported chain. Built for NEAR Intents; on testnet the swap runs on <TidepoolLink /> and lands as Velocity dUSDT on Solana, in about a minute.</> },
               { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
             ]).map(({ icon, title, body }, i) => (
               <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">

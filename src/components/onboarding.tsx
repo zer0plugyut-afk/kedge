@@ -76,7 +76,7 @@ function pages(exists: boolean): Page[] {
       icon: "guard",
       body: (
         <>
-          <p>Choose a trigger, a per-top-up cap, a daily cap, and a <b className="font-medium text-ink">source chain</b>. It does not matter where the test USDC sits — NEAR testnet, Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia. Tidepool (the testnet of NEAR Intents) routes it to Velocity dUSDT on Solana devnet. Then you grant Kedge as a deposit-only delegate with one wallet signature.</p>
+          <p>Choose a trigger, a per-top-up cap, a daily cap, and a <b className="font-medium text-ink">source chain</b>. You can fund your guard from any Tidepool-supported chain; Tidepool (the testnet of NEAR Intents) routes test USDC to Velocity dUSDT on Solana devnet. Then you grant Kedge as a deposit-only delegate with one wallet signature.</p>
           {exists ? <p className="mt-2">Because this wallet already has a Velocity account, that step is just the delegate (if needed) and the signed limits — no new account is created.</p> : null}
         </>
       ),
@@ -87,7 +87,7 @@ function pages(exists: boolean): Page[] {
       icon: "pulse",
       body: (
         <>
-          <p>The keeper checks CoinGecko data every 15 seconds. If a position gets too close to liquidation, it pulls USDC from the source chain you picked, settles through Tidepool, and deposits dUSDT into your Velocity account. Every hop has a receipt in the decision log. You can revoke the delegate at any time. This walkthrough is always available from the help button in the top bar.</p>
+          <p>One keeper serves every user, but your settings, caps, budget and decision log are yours alone. Every 15 seconds it checks CoinGecko data; if a position gets too close to liquidation, it pulls USDC from the source chain you picked, settles through Tidepool, and deposits dUSDT only into your Velocity account. Every hop has a receipt in the decision log. You can revoke the delegate at any time. This walkthrough is always available from the help button in the top bar.</p>
         </>
       ),
     },

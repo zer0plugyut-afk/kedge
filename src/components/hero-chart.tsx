@@ -42,7 +42,7 @@ export function HeroChart() {
         <path d={`M${TOPUP_X},150 L${TOPUP_X + 14},134`} className="stroke-ink/25" />
         <rect x={TOPUP_X + 14} y="96" width="132" height="40" rx="10" className="fill-surface stroke-ink/10" />
         <text x={TOPUP_X + 26} y="113" className="fill-ink text-[12px]">+ 12.00 dUSDT</text>
-        <text x={TOPUP_X + 26} y="128" className="fill-muted text-[10.5px]">NEAR → Solana · 47 s</text>
+        <text x={TOPUP_X + 26} y="128" className="fill-muted text-[10.5px]">Tidepool → Velocity · 47 s</text>
       </g>
       {/* would-be liquidation */}
       <g className="rise-in" style={fade(2.1)}>

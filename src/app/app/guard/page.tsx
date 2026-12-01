@@ -68,7 +68,7 @@ function SourceNote({ a, status }: { a?: Account; status?: Status }) {
   const t = status?.treasury;
   const id = a?.guard.sourceChain;
   const row = t?.sources?.find((s) => s.id === id);
-  if (!row) return t ? `${usd(t.reserveUsdc)} test USDC on NEAR testnet` : "–";
+  if (!row) return t ? `${usd(t.reserveUsdc)} test USDC across Tidepool source chains` : "–";
   const href = row.address && id === "near-testnet" ? nearAddr(row.address) : undefined;
   return (
     <span>

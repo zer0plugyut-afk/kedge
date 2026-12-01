@@ -66,7 +66,7 @@ export default function FaucetPage() {
         </SectionCard>
         <SectionCard title="Where top-ups come from" icon="bridge">
           <div className="space-y-3 text-[13.5px] leading-5 text-ink/75">
-            <p>Top-ups are built for NEAR Intents. On testnet they start as test USDC on NEAR, swap through <a className="underline" href="https://www.usetidepool.tech" target="_blank" rel="noopener">Tidepool</a>, a free testnet version of NEAR Intents, and land as dUSDT on Solana devnet. You don't need to fund this yourself.</p>
+            <p>Top-ups are built for NEAR Intents. On testnet you can fund your guard from any Tidepool-supported chain; the swap runs on <a className="underline" href="https://www.usetidepool.tech" target="_blank" rel="noopener">Tidepool</a>, a free testnet version of NEAR Intents, and lands as dUSDT on Solana devnet, in your Velocity account only. You don't need to fund this yourself.</p>
             <div className="grid grid-cols-2 gap-2.5">
               <Stat label="NEAR reserve" value={usd(status.data?.treasury.reserveUsdc)} sub="test USDC" icon="bridge" />
               <Stat label="Keeper SOL" value={num(status.data?.treasury.keeperSol, 3)} sub="pays Solana fees" icon="robot" />
