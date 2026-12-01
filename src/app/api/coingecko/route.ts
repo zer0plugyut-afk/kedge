@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const CATALOG = [
   { family: "simple_price", path: "/simple/price", usedFor: "Live USD price for health, equity and distance to liquidation. Shared by every user, cached 10 s.", drives: "When to act, how far price is from liquidation." },
   { family: "market_chart", path: "/coins/{id}/market_chart?days=1", usedFor: "≈288 five-minute closes over 24 h → realized σ, blended with the last 30 minutes.", drives: "Liquidation odds within the horizon." },
-  { family: "market_chart_range", path: "/coins/{id}/market_chart/range", usedFor: "Hourly closes for 2–90 day windows, daily above 90 days (majors back to 2018).", drives: "Backtests: liquidations with vs without the guard." },
+  { family: "market_chart_range", path: "/coins/{id}/market_chart/range", usedFor: "Hourly closes for 2–90 day windows, daily above 90 days (as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020).", drives: "Backtests: liquidations with vs without the guard." },
   { family: "ohlc", path: "/coins/{id}/ohlc", usedFor: "OHLC candles (30-min to daily, including days=max) for longer charts.", drives: "The chart a trader reads; not the 15 s trigger (that's simple/price + 5-min vol)." },
   { family: "ohlc_range", path: "/coins/{id}/ohlc/range", usedFor: "Hourly or daily OHLC over an exact window (Analyst / Pro).", drives: "Charts and crash-window inspection." },
   { family: "token_pools", path: "/onchain/networks/solana/tokens/{mint}/pools", usedFor: "Orca, Meteora and Raydium pools where the token is the base; spoofed reserves are filtered out.", drives: "Liquidity grade A–D and the σ multiplier (1.0–1.6, +0.15 if a pool moved 5% in an hour)." },

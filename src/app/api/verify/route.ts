@@ -50,9 +50,18 @@ export const GET = route(async () => {
   const c = new Connection(config.solanaRpc(), "confirmed");
   const unique = new Map<string, VerifiedTx>();
   for (const t of ALL_VERIFIED) unique.set(`${t.chain}:${t.hash}`, t);
-  const checks = await Promise.all(
-    [...unique.values()].map((t) => (t.chain === "solana-devnet" ? checkSolana(c, t) : t.chain === "near-testnet" ? checkNear(t) : checkTidepool(t))),
-  );
+  const items = [...unique.values()];
+  const checks: Check[] = [];
+  const queue = [...items];
+  const worker = async () => {
+    while (queue.length) {
+      const t = queue.shift()!;
+      const r = t.chain === "solana-devnet" ? await checkSolana(c, t) : t.chain === "near-testnet" ? await checkNear(t) : await checkTidepool(t);
+      checks.push(r);
+      if (t.chain === "solana-devnet") await new Promise((ok) => setTimeout(ok, 250));
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   const failed = checks.filter((x) => !x.ok);
   return {
     ok: failed.length === 0,

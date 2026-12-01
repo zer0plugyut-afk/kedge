@@ -9,7 +9,7 @@ type Range = "24h" | "30d" | "1y" | "max";
 /**
  * Candles for a market.
  * - 24h (default): 5-minute Orca/Meteora/Raydium pool OHLCV (CoinGecko onchain).
- * - 30d / 1y / max: CoinGecko `/coins/{id}/ohlc` (hourly to daily; `max` goes back to 2018+ for majors).
+ * - 30d / 1y / max: CoinGecko `/coins/{id}/ohlc` (hourly to daily; `max` goes as far as CoinGecko keeps (BTC from 2013, SOL from 2020)).
  */
 export const GET = route(async (req: Request) => {
   const sp = new URL(req.url).searchParams;

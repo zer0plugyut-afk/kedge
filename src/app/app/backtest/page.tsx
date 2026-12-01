@@ -35,7 +35,7 @@ export default function BacktestPage() {
     <>
       <PageHead
         title="Backtest"
-        sub="Open the same 100 dUSDT position every 12 hours through CoinGecko market_chart/range (hourly up to 90 days, daily beyond — majors go back to 2018), hold it 72 hours, and compare: no guard vs Kedge. Top-ups land one bar later, to model bridging. Daily/hourly closes miss wicks; the crash replay uses 5-minute pool candles."
+        sub="Open the same 100 dUSDT position every 12 hours through CoinGecko market_chart/range (hourly up to 90 days, daily beyond — BTC from 2013, SOL from 2020), hold it 72 hours, and compare: no guard vs Kedge. Top-ups land one bar later, to model bridging. Daily/hourly closes miss wicks; the crash replay uses 5-minute pool candles."
       />
       <SectionCard title="Setup" icon="sliders">
         <div className="flex flex-wrap gap-1.5">
@@ -52,7 +52,7 @@ export default function BacktestPage() {
             <input className={inputCls} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
             <div className="mt-1.5 flex gap-1">
               {["60", "365", "2000"].map((d) => (
-                <button key={d} type="button" className={`rounded-full px-2 py-0.5 text-[11.5px] ${days === d ? "bg-ink text-on-ink" : "bg-well text-muted"}`} onClick={() => setDays(d)}>{d === "2000" ? "max ~2018" : `${d}d`}</button>
+                <button key={d} type="button" className={`rounded-full px-2 py-0.5 text-[11.5px] ${days === d ? "bg-ink text-on-ink" : "bg-well text-muted"}`} onClick={() => setDays(d)}>{d === "2000" ? "max" : `${d}d`}</button>
               ))}
             </div>
           </Field>

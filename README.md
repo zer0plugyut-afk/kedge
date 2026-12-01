@@ -34,7 +34,7 @@ A trader on a memecoin or new-listing perp cannot reliably top up margin by hand
 | **Guard** | Every 15 s: health, liquidation price, and the odds of touching it within an hour. σ is scaled up for thin or fast-moving Orca / Meteora / Raydium pools, and for a burst of sells on the lead pool. |
 | **Top-up** | Built for NEAR Intents. On testnet: USDC on NEAR → [Tidepool](https://www.usetidepool.tech) → dUSDT on Solana devnet → Velocity deposit, ~30–60 s, four receipts. |
 | **Log** | Every decision keeps its CoinGecko inputs; every top-up keeps its transactions. |
-| **Replay / backtest** | 5-minute pool candles through a recorded crash, or up to years of CoinGecko history (hourly to 90 days, daily beyond, majors back to 2018). |
+| **Replay / backtest** | 5-minute pool candles through a recorded crash, or up to years of CoinGecko history (hourly to 90 days, daily beyond, as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020). |
 | **Phoenix watch** | Read-only mainnet margin, priced by CoinGecko. |
 | **CoinGecko data** | A live panel of which endpoint feeds which decision, with numbers from this cycle: `/app/data`. |
 
@@ -51,7 +51,7 @@ This is a new project, started 1 Dec 2026. The repo stays private until submissi
 | Criterion (from the listing) | How Kedge meets it |
 | --- | --- |
 | **Usefulness** — a real problem for a specific user, something they'd use next week | A perp trader on a long-tail market who cannot sit on the book. Caps, a revoke button, and a deposit-only delegate are the product, not a dashboard of prices. |
-| **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range` (including history to 2018 for majors). Live map: [`/app/data`](https://kedge-production.up.railway.app/app/data). |
+| **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range` (including history as far as CoinGecko keeps it (BTC daily OHLC from 2013, SOL from 2020)). Live map: [`/app/data`](https://kedge-production.up.railway.app/app/data). |
 | **Execution** — works end to end, a judge can run it from the README | Live app, this README, `.env.example`, `npm test` (12 tests on the pure engine), `node scripts/agent-check.mjs` and `scripts/agent-demo.mjs`. |
 | **Solana integration** — onchain data, wallets, programs | Wallet Standard connect; server-built v0 transactions; Velocity devnet account, faucet, delegate and deposit; browser never talks to an RPC. |
 | **Design and demo** — clear UX and a clear 3-minute story | Landing, frosted sidebar, light/dark, the crash replay with receipts. Demo outline is in the submission notes; the shortest path is Replay a crash. |
@@ -65,7 +65,7 @@ All calls go through `src/server/coingecko.ts`: **Pro base** `https://pro-api.co
 | --- | --- |
 | `/simple/price` | Live price → equity, health, distance to liquidation (cached 10 s, keeper every 15 s) |
 | `/coins/{id}/market_chart?days=1` | 5-minute closes → σ per √minute, blended with the last 30 minutes |
-| `/coins/{id}/market_chart/range` | Backtests. Hourly for 2–90 days, daily above 90 days (majors back to 2018) |
+| `/coins/{id}/market_chart/range` | Backtests. Hourly for 2–90 days, daily above 90 days (as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020) |
 | `/coins/{id}/ohlc` and `/ohlc/range` | 30-day / 1-year / max charts (OHLC, not close-only) |
 | `/onchain/networks/solana/tokens/{mint}/pools` | Orca / Meteora / Raydium depth → grade A–D → σ multiplier; spoofed pools dropped |
 | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | 5-minute DEX candles for the 24h chart and crash replays |

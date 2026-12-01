@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const DAYS = new Set(["1", "7", "14", "30", "90", "180", "365", "max"]);
 
-/** CoinGecko OHLC for a market. `days=max` goes back to 2018+ for majors. Optional from/to (unix sec) uses /ohlc/range. */
+/** CoinGecko OHLC for a market. `days=max` goes as far as CoinGecko keeps the series (BTC from 2013, SOL from 2020). Optional from/to (unix sec) uses /ohlc/range. */
 export const GET = route(async (req: Request) => {
   const sp = new URL(req.url).searchParams;
   const m = marketById(sp.get("market") ?? "");

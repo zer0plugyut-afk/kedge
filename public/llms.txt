@@ -32,7 +32,7 @@ Throwaway wallet through faucet, setup, guard and a paper long: `KEDGE_URL=… n
 ## CoinGecko endpoints (all used, none ornamental)
 - /simple/price — live USD price → health
 - /coins/{id}/market_chart?days=1 — 5-minute σ
-- /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; majors to 2018)
+- /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; BTC OHLC from 2013, SOL from 2020)
 - /coins/{id}/ohlc and /ohlc/range — longer charts
 - /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier
 - /onchain/networks/solana/pools/{pool}/ohlcv/minute — 5-minute DEX candles, crash replays

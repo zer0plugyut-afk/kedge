@@ -48,7 +48,7 @@ export function PositionPanel({ p, guard, topUps = [], compact = false }: { p: P
         </div>
         <div className="mb-2 flex flex-wrap gap-1">
           {(["24h", "30d", "1y", "max"] as const).map((r) => (
-            <button key={r} type="button" onClick={() => setRange(r)} className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${range === r ? "bg-ink text-on-ink" : "bg-well text-muted hover:text-ink"}`}>{r === "max" ? "max (2018+)" : r}</button>
+            <button key={r} type="button" onClick={() => setRange(r)} className={`rounded-full px-2.5 py-0.5 text-[11.5px] ${range === r ? "bg-ink text-on-ink" : "bg-well text-muted hover:text-ink"}`}>{r === "max" ? "max" : r}</button>
           ))}
         </div>
         <div className="rounded-2xl bg-well/60 p-2 ring-1 ring-inset ring-ink/[0.04]">

@@ -102,7 +102,7 @@ export default function Docs() {
                 <tr><td>DEX lead</td><td>same pools, top pool price vs aggregate</td><td>Shown as DEX gap; pools often move first</td></tr>
                 <tr><td>Funding</td><td><Mono>/derivatives/exchanges/phoenix</Mono></td><td>Funding cost per day on the position</td></tr>
                 <tr><td>Candles</td><td><Mono>/onchain/networks/solana/pools/{"{pool}"}/ohlcv/minute</Mono></td><td>24h charts and crash replays (5-minute)</td></tr>
-                <tr><td>OHLC</td><td><Mono>/coins/{"{id}"}/ohlc</Mono> and <Mono>/ohlc/range</Mono></td><td>30-day to max (2018+) charts</td></tr>
+                <tr><td>OHLC</td><td><Mono>/coins/{"{id}"}/ohlc</Mono> and <Mono>/ohlc/range</Mono></td><td>30-day to max charts (BTC from 2013, SOL from 2020)</td></tr>
                 <tr><td>Pool trades</td><td><Mono>/onchain/.../pools/{"{pool}"}/trades</Mono></td><td>15-minute net flow; a large sell burst bumps σ</td></tr>
                 <tr><td>History</td><td><Mono>/coins/{"{id}"}/market_chart/range</Mono></td><td>Backtests: hourly to 90 days, daily beyond (majors to 2018)</td></tr>
               </tbody>
