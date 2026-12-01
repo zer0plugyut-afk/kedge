@@ -66,7 +66,7 @@ export function ConnectModal({ open, onOpenChange }: { open: boolean; onOpenChan
     }
   };
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Connect a Solana wallet">
+    <Modal open={open} onOpenChange={onOpenChange} title="Connect a Solana wallet" size="sm">
       <p className="-mt-1 mb-4 text-[13.5px] leading-5 text-muted">Kedge runs on Solana devnet. Your wallet only signs; Kedge never asks for a seed phrase and can't move your funds.</p>
       {found.length ? (
         <div className="space-y-2">

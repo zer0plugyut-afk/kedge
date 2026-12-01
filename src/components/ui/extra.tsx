@@ -44,26 +44,83 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
-/** Compact, narrow modal (Kite dialog surface, 440px). */
-export function Modal({ open, onOpenChange, title, children, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; children: ReactNode; wide?: boolean }) {
+const MODAL_SIZE = { sm: "sm:max-w-[440px]", md: "sm:max-w-[560px]", lg: "sm:max-w-[780px]" } as const;
+
+/**
+ * Dialog shell: a bottom sheet on small screens, a centred panel on desktop.
+ * Header and footer stay put; only the body scrolls if a step still overflows.
+ */
+export function Modal({
+  open,
+  onOpenChange,
+  title,
+  children,
+  footer,
+  size,
+  wide,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: "sm" | "md" | "lg";
+  /** @deprecated use size="lg" */
+  wide?: boolean;
+}) {
+  const maxW = MODAL_SIZE[size ?? (wide ? "lg" : "md")];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay-in fixed inset-0 z-50 bg-[rgba(12,18,28,0.28)] backdrop-blur-[6px]" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={`modal-in fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-48px)] w-[calc(100%-32px)] ${wide ? "max-w-[520px]" : "max-w-[460px]"} -translate-x-1/2 -translate-y-1/2 overflow-x-hidden overflow-y-auto rounded-[28px] bg-surface shadow-[0_40px_100px_-30px_rgba(10,20,40,0.45)] ring-1 ring-ink/5 outline-none`}
+          className={`modal-in fixed inset-x-0 bottom-0 z-50 flex max-h-[100dvh] w-full flex-col rounded-t-[28px] bg-surface shadow-[0_40px_100px_-30px_rgba(10,20,40,0.45)] ring-1 ring-ink/5 outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-32px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:max-h-[calc(100dvh-32px)] ${maxW}`}
         >
-          <div className="flex items-center justify-between px-6 pt-6">
+          <div className="flex shrink-0 items-center justify-between px-6 pt-5 pb-3">
             <Dialog.Title className="text-[21px] leading-7 tracking-[-0.04em]">{title}</Dialog.Title>
             <Dialog.Close className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-ink/50 hover:bg-ink/[0.04] hover:text-ink" aria-label="Close">
               <Icon name="x" size={18} />
             </Dialog.Close>
           </div>
-          <div className="min-w-0 px-6 pt-4 pb-6">{children}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-6">{children}</div>
+          {footer ? <div className="shrink-0 px-6 pt-3 pb-5">{footer}</div> : <div className="h-5 shrink-0" />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** Back / Next row used by stepped dialogs. */
+export function ModalActions({
+  onBack,
+  onNext,
+  nextLabel = "Next",
+  nextDisabled,
+  backLabel = "Back",
+  leading,
+}: {
+  onBack?: () => void;
+  onNext?: () => void;
+  nextLabel?: string;
+  nextDisabled?: boolean;
+  backLabel?: string;
+  leading?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {leading}
+      {onBack && (
+        <button type="button" onClick={onBack} className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] text-ink/70 hover:bg-ink/[0.04] hover:text-ink">
+          {backLabel}
+        </button>
+      )}
+      {onNext && (
+        <button type="button" disabled={nextDisabled} onClick={onNext} className="btn-ink ml-auto inline-flex h-12 min-w-[8.5rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">
+          {nextLabel} <Icon name="arrow-right" size={17} />
+        </button>
+      )}
+    </div>
   );
 }
 

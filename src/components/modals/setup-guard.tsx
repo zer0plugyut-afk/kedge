@@ -8,7 +8,7 @@ import { useKedgeWallet } from "@/lib/solana-client";
 import type { Account, Guard } from "@/lib/types";
 import { FlowFooter, useFlow, type Step } from "../flow";
 import { TxLinks } from "../kit";
-import { AmountWell, Field, Modal, Stepper, inputCls } from "../ui/extra";
+import { AmountWell, Field, Modal, ModalActions, Stepper, inputCls } from "../ui/extra";
 import { Icon } from "../ui/icons";
 import { FundingSourceFields, type FundingDraft, approveFundingCap } from "../funding-source";
 import { StatusNote } from "../ui/ui";
@@ -20,8 +20,7 @@ import { useAccount as useEvmAccount, useSwitchChain, useWriteContract } from "w
 type Ctx = { wallet: string; account?: Account };
 
 /**
- * Set up guard: page 1 picks the deposit, limits and funding source; page 2 runs the live steps
- * (test SOL → one wallet-signed transaction for account + deposit + delegate → capped EVM approve, if chosen → signed guard settings).
+ * Set up guard: a short four-step wizard (Limits, Funding, EVM wallet if needed, Review and sign).
  */
 export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { wallet } = useKedgeWallet();
@@ -37,35 +36,80 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     evmAllowanceCap: 50,
   });
   useEffect(() => {
-    const g = acct.data?.guard;
-    if (!g) return;
+    const saved = acct.data?.guard;
+    if (!saved) return;
     setFunding({
-      fundingSource: g.fundingSource ?? "wallet",
-      fallbackToReserve: g.fallbackToReserve !== false,
-      sourceChain: g.fundingSource === "reserve" ? (g.sourceChain ?? DEFAULT_WALLET_CHAIN) : (isLiveEvmSourceChain(g.sourceChain) ? g.sourceChain : DEFAULT_WALLET_CHAIN),
-      evmAddress: g.evmAddress ?? null,
-      evmAllowanceCap: g.evmAllowanceCap || 50,
+      fundingSource: saved.fundingSource ?? "wallet",
+      fallbackToReserve: saved.fallbackToReserve !== false,
+      sourceChain: saved.fundingSource === "reserve" ? (saved.sourceChain ?? DEFAULT_WALLET_CHAIN) : (isLiveEvmSourceChain(saved.sourceChain) ? saved.sourceChain : DEFAULT_WALLET_CHAIN),
+      evmAddress: saved.evmAddress ?? null,
+      evmAllowanceCap: saved.evmAllowanceCap || 50,
     });
   }, [acct.data?.guard]);
   const close = (o: boolean) => {
     onOpenChange(o);
     if (!o) setTimeout(() => setPage(0), 200);
   };
+  const walletMode = funding.fundingSource === "wallet";
+  const labels = walletMode ? ["Limits", "Funding", "EVM wallet", "Review and sign"] : ["Limits", "Funding", "Review and sign"];
+  const guard: Guard = {
+    ...DEFAULT_GUARD,
+    triggerHealth: Number(g.triggerHealth),
+    maxTopUp: Number(g.maxTopUp),
+    dailyCap: Number(g.dailyCap),
+    sourceChain: funding.sourceChain,
+    fundingSource: funding.fundingSource,
+    fallbackToReserve: funding.fallbackToReserve,
+    evmAddress: funding.evmAddress,
+    evmAllowanceCap: funding.evmAllowanceCap,
+  };
+  const exists = !!acct.data?.velocity.exists;
+  const d = Number(deposit);
+  const t = Number(g.triggerHealth), m = Number(g.maxTopUp), c = Number(g.dailyCap);
+  const limitsOk = (exists || (d >= 10 && d <= 1000)) && t >= 5 && t < 55 && m >= 1 && m <= 50 && c >= m && c <= 200;
+  const fundingOk = walletMode ? isLiveEvmSourceChain(funding.sourceChain) : true;
+  const evmOk = !walletMode || (!!funding.evmAddress && funding.evmAllowanceCap >= 1 && isLiveEvmSourceChain(funding.sourceChain));
+
+  const footer = !wallet ? undefined : page === labels.length - 1 ? undefined : (
+    <ModalActions
+      onBack={page > 0 ? () => setPage((n) => n - 1) : undefined}
+      onNext={() => setPage((n) => n + 1)}
+      nextDisabled={page === 0 ? !limitsOk : page === 1 ? !fundingOk : !evmOk}
+    />
+  );
+
   return (
-    <Modal open={open} onOpenChange={close} title="Set up guard">
+    <Modal open={open} onOpenChange={close} title="Set up guard" size="lg" footer={footer}>
       {!wallet ? (
-        <div className="space-y-4">
-          <p className="text-[14px] leading-5 text-muted">Connect a Solana wallet (devnet). You'll sign one transaction and one message. Test SOL and dUSDT are free from the faucet.</p>
+        <div className="space-y-4 pb-1">
+          <p className="text-[14px] leading-5 text-muted">Connect a Solana wallet (devnet). You&apos;ll sign one transaction and one message. Test SOL and dUSDT are free from the faucet.</p>
           <WalletChip />
         </div>
       ) : (
         <>
-          <Stepper steps={["Limits", "Run"]} at={page} onPick={(i) => i < page && setPage(i)} />
-          <div className="mt-5">
-            {page === 0 ? (
-              <Limits deposit={deposit} setDeposit={setDeposit} g={g} setG={setG} funding={funding} setFunding={setFunding} account={acct.data} onNext={() => setPage(1)} />
-            ) : (
-              <Run wallet={wallet} account={acct.data} deposit={Number(deposit)} guard={{ ...DEFAULT_GUARD, triggerHealth: Number(g.triggerHealth), maxTopUp: Number(g.maxTopUp), dailyCap: Number(g.dailyCap), sourceChain: funding.sourceChain, fundingSource: funding.fundingSource, fallbackToReserve: funding.fallbackToReserve, evmAddress: funding.evmAddress, evmAllowanceCap: funding.evmAllowanceCap }} onClose={() => close(false)} />
+          <Stepper steps={labels} at={page} onPick={(i) => i < page && setPage(i)} />
+          <div className="mt-4 pb-1">
+            {page === 0 && (
+              <LimitsStep deposit={deposit} setDeposit={setDeposit} g={g} setG={setG} account={acct.data} />
+            )}
+            {page === 1 && (
+              <div className="space-y-3">
+                <p className="text-[13px] leading-[18px] text-muted">Your funds, your wallet, one capped signature. The shared testnet reserve is only a labelled demo/testnet fallback.</p>
+                <FundingSourceFields value={funding} onChange={setFunding} section="mode" />
+              </div>
+            )}
+            {walletMode && page === 2 && (
+              <FundingSourceFields value={funding} onChange={setFunding} section="evm" />
+            )}
+            {page === labels.length - 1 && (
+              <Run
+                wallet={wallet}
+                account={acct.data}
+                deposit={d}
+                guard={guard}
+                onBack={() => setPage((n) => n - 1)}
+                onClose={() => close(false)}
+              />
             )}
           </div>
         </>
@@ -74,20 +118,26 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
   );
 }
 
-function Limits({ deposit, setDeposit, g, setG, funding, setFunding, account, onNext }: { deposit: string; setDeposit: (v: string) => void; g: { triggerHealth: string; maxTopUp: string; dailyCap: string }; setG: (v: { triggerHealth: string; maxTopUp: string; dailyCap: string }) => void; funding: FundingDraft; setFunding: (v: FundingDraft) => void; account?: Account; onNext: () => void }) {
+function LimitsStep({
+  deposit, setDeposit, g, setG, account,
+}: {
+  deposit: string;
+  setDeposit: (v: string) => void;
+  g: { triggerHealth: string; maxTopUp: string; dailyCap: string };
+  setG: (v: { triggerHealth: string; maxTopUp: string; dailyCap: string }) => void;
+  account?: Account;
+}) {
   const exists = !!account?.velocity.exists;
-  const d = Number(deposit);
-  const t = Number(g.triggerHealth), m = Number(g.maxTopUp), c = Number(g.dailyCap);
-  const walletOk = funding.fundingSource !== "wallet" || (!!funding.evmAddress && funding.evmAllowanceCap >= 1 && isLiveEvmSourceChain(funding.sourceChain));
-  const bad = (!exists && !(d >= 10 && d <= 1000)) || !(t >= 5 && t < 55) || !(m >= 1 && m <= 50) || !(c >= m && c <= 200) || !walletOk;
   return (
     <div className="space-y-4">
       {exists ? (
-        <StatusNote tone="ok">This wallet already has a <VelocityLink>Velocity</VelocityLink> devnet account ({account!.velocity.collateral.toFixed(2)} dUSDT). Kedge will not create a new one — only the deposit-only delegate (if needed) and your limits.</StatusNote>
+        <StatusNote tone="ok">
+          This wallet already has a <VelocityLink>Velocity</VelocityLink> devnet account ({account!.velocity.collateral.toFixed(2)} dUSDT). Kedge will not create a new one — only the deposit-only delegate (if needed) and your limits.
+        </StatusNote>
       ) : (
         <AmountWell label="Deposit into Velocity" value={deposit} onChange={setDeposit} suffix={<span className="pr-2 text-[14px] text-muted">dUSDT</span>} hint="Creates a Velocity devnet perp account owned by your wallet and mints this dUSDT from Velocity's faucet in the same transaction." />
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-3">
         <Field label="Trigger health">
           <input className={inputCls} inputMode="numeric" value={g.triggerHealth} onChange={(e) => setG({ ...g, triggerHealth: e.target.value })} />
         </Field>
@@ -98,20 +148,11 @@ function Limits({ deposit, setDeposit, g, setG, funding, setFunding, account, on
           <input className={inputCls} inputMode="decimal" value={g.dailyCap} onChange={(e) => setG({ ...g, dailyCap: e.target.value })} />
         </Field>
       </div>
-      <FundingSourceFields value={funding} onChange={setFunding} />
-      <ul className="space-y-1.5 rounded-2xl bg-well px-4 py-3 text-[12.5px] leading-[18px] text-muted">
-        <li className="flex gap-2"><Icon name="lock" size={14} className="mt-0.5 text-ink/60" />Kedge becomes a delegate that can deposit into your <VelocityLink>Velocity</VelocityLink> account. The program refuses its withdrawals.</li>
-        <li className="flex gap-2"><Icon name="bridge" size={14} className="mt-0.5 text-ink/60" />Your funds, your wallet, one capped signature. The keeper may pull at most {m || "–"} each and {c || "–"} a day from the allowance you approve, and every top-up lands only in this Velocity account. It can never withdraw.</li>
-        <li className="flex gap-2"><Icon name="x-circle" size={14} className="mt-0.5 text-ink/60" />Revoke any time on the Guard page; one signature removes the delegate.</li>
-      </ul>
-      <button type="button" disabled={bad} onClick={onNext} className="btn-ink inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">
-        Review steps <Icon name="arrow-right" size={17} />
-      </button>
     </div>
   );
 }
 
-function Run({ wallet, account, deposit, guard, onClose }: { wallet: string; account?: Account; deposit: number; guard: Guard; onClose: () => void }) {
+function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: string; account?: Account; deposit: number; guard: Guard; onBack: () => void; onClose: () => void }) {
   const qc = useQueryClient();
   const { signAndSend, signAction } = useKedgeWallet();
   const evm = useEvmAccount();
@@ -121,6 +162,7 @@ function Run({ wallet, account, deposit, guard, onClose }: { wallet: string; acc
   evmRef.current = { evm, writeContractAsync, switchChainAsync };
   const exists = !!account?.velocity.exists;
   const delegateOk = !!account?.delegateOk;
+  const chain = chainById(guard.sourceChain);
   const steps = useMemo<Step<Ctx>[]>(() => {
     const out: Step<Ctx>[] = [];
     if ((account?.balances.sol ?? 0) < 0.04 && !exists)
@@ -184,14 +226,42 @@ function Run({ wallet, account, deposit, guard, onClose }: { wallet: string; acc
       },
     });
     return out;
-    // Steps are fixed once the run page opens.
+    // Steps are fixed once the review page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const flow = useFlow(steps, () => ({ wallet, account }));
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-2xl bg-well px-4 py-3 text-[13px] sm:grid-cols-4">
+        <div><dt className="text-muted">Trigger</dt><dd className="tabular-nums">{guard.triggerHealth}</dd></div>
+        <div><dt className="text-muted">Max top-up</dt><dd className="tabular-nums">{guard.maxTopUp}</dd></div>
+        <div><dt className="text-muted">Daily cap</dt><dd className="tabular-nums">{guard.dailyCap}</dd></div>
+        <div className="min-w-0">
+          <dt className="text-muted">Funding</dt>
+          <dd className="truncate">{guard.fundingSource === "wallet" ? `Your ${chain?.short ?? "EVM"} wallet` : "Shared reserve"}</dd>
+        </div>
+      </dl>
+      <ul className="space-y-1.5 text-[12.5px] leading-[18px] text-muted">
+        <li className="flex gap-2">
+          <Icon name="lock" size={14} className="mt-0.5 shrink-0 text-ink/60" />
+          <span className="min-w-0">Kedge becomes a delegate that can deposit into your <VelocityLink>Velocity</VelocityLink> account. The program refuses its withdrawals.</span>
+        </li>
+        <li className="flex gap-2">
+          <Icon name="bridge" size={14} className="mt-0.5 shrink-0 text-ink/60" />
+          <span className="min-w-0">The keeper may pull at most {guard.maxTopUp} each and {guard.dailyCap} a day, only into this account. It can never withdraw.</span>
+        </li>
+      </ul>
       {flow.view}
-      <FlowFooter flow={flow} cta="Start" onClose={onClose} doneText="Guard is on. Open a position and the keeper will watch it." />
+      <div className="flex items-center gap-2">
+        {!flow.started && (
+          <button type="button" onClick={onBack} className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-5 text-[15px] text-ink/70 hover:bg-ink/[0.04] hover:text-ink">
+            Back
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <FlowFooter flow={flow} cta="Start" onClose={onClose} doneText="Guard is on. Open a position and the keeper will watch it." />
+        </div>
+      </div>
     </div>
   );
 }

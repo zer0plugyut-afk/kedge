@@ -209,7 +209,7 @@ function AccessCard({ a }: { a: Account }) {
         <Button icon="plus" onClick={() => setModal("deposit")}>Deposit</Button>
         {a.delegateOk ? <Button variant="danger" icon="x-circle" onClick={() => setModal("revoke")}>Revoke</Button> : <Button variant="primary" icon="shield" onClick={() => open("setup")}>Add delegate</Button>}
       </div>
-      <Modal open={modal !== null} onOpenChange={(o) => !o && close()} title={modal === "revoke" ? "Revoke Kedge" : "Deposit dUSDT"}>
+      <Modal open={modal !== null} onOpenChange={(o) => !o && close()} title={modal === "revoke" ? "Revoke Kedge" : "Deposit dUSDT"} size="sm">
         <div className="space-y-4">
           {modal === "revoke" ? (
             <p className="text-[13.5px] leading-5 text-muted">Sets your Velocity account's delegate back to none. From the next block Kedge can't deposit into it; your positions and collateral stay exactly as they are.</p>

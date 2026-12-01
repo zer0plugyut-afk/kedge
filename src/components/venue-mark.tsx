@@ -38,7 +38,7 @@ export function PhoenixMark({ className = "" }: { className?: string }) {
 
 export function VelocityLink({ children, docs = true, className = "" }: { children?: ReactNode; docs?: boolean; className?: string }) {
   return (
-    <a href={docs ? V.href : V.trade} target="_blank" rel="noopener noreferrer" className={`underline decoration-ink/25 underline-offset-[3px] hover:text-ink ${className}`}>
+    <a href={docs ? V.href : V.trade} target="_blank" rel="noopener noreferrer" className={`inline underline decoration-ink/25 underline-offset-[3px] hover:text-ink ${className}`}>
       {children ?? "Velocity"}
     </a>
   );
@@ -46,7 +46,7 @@ export function VelocityLink({ children, docs = true, className = "" }: { childr
 
 export function PhoenixLink({ children, docs = true, className = "" }: { children?: ReactNode; docs?: boolean; className?: string }) {
   return (
-    <a href={docs ? P.href : P.trade} target="_blank" rel="noopener noreferrer" className={`underline decoration-ink/25 underline-offset-[3px] hover:text-ink ${className}`}>
+    <a href={docs ? P.href : P.trade} target="_blank" rel="noopener noreferrer" className={`inline underline decoration-ink/25 underline-offset-[3px] hover:text-ink ${className}`}>
       {children ?? "Phoenix"}
     </a>
   );

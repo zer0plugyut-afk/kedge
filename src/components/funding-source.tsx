@@ -28,12 +28,15 @@ export function FundingSourceFields({
   disabled,
   showRevoke = false,
   compact = false,
+  section = "all",
 }: {
   value: FundingDraft;
   onChange: (v: FundingDraft) => void;
   disabled?: boolean;
   showRevoke?: boolean;
   compact?: boolean;
+  /** "mode" = tiles + chain grid; "evm" = connect / allowance; "all" = both (Guard page). */
+  section?: "all" | "mode" | "evm";
 }) {
   const walletMode = value.fundingSource === "wallet";
   const evmChain: LiveEvmSourceId = isLiveEvmSourceChain(value.sourceChain) ? value.sourceChain : DEFAULT_WALLET_CHAIN;
@@ -42,15 +45,32 @@ export function FundingSourceFields({
       onChange({ ...value, fundingSource, sourceChain: DEFAULT_WALLET_CHAIN });
     } else onChange({ ...value, fundingSource });
   };
+  const evm = (
+    <WalletAllowance
+      chain={evmChain}
+      cap={value.evmAllowanceCap}
+      evmAddress={value.evmAddress}
+      fallback={value.fallbackToReserve}
+      disabled={disabled}
+      showRevoke={showRevoke}
+      compact={compact}
+      onCap={(evmAllowanceCap) => onChange({ ...value, evmAllowanceCap })}
+      onFallback={(fallbackToReserve) => onChange({ ...value, fallbackToReserve })}
+      onAddress={(evmAddress) => onChange({ ...value, evmAddress })}
+    />
+  );
+  if (section === "evm") return evm;
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="mb-1 text-[14px] tracking-[-0.02em]">Your funds, your wallet, one capped signature</div>
-        <p className="text-[12.5px] leading-[18px] text-muted">
-          You approve a cap in your EVM wallet once. While you are away, the keeper can only <span className="font-mono text-[11.5px]">transferFrom</span> up to that cap and your daily limit, then deposits dUSDT into <b>your</b> Velocity account. It can never withdraw from Velocity. The shared testnet reserve is only a labelled demo/testnet fallback.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div className="space-y-3">
+      {section === "all" && (
+        <div>
+          <div className="mb-1 text-[14px] tracking-[-0.02em]">Your funds, your wallet, one capped signature</div>
+          <p className="text-[12.5px] leading-[18px] text-muted">
+            You approve a cap in your EVM wallet once. While you are away, the keeper can only <span className="font-mono text-[11.5px]">transferFrom</span> up to that cap and your daily limit, then deposits dUSDT into <b>your</b> Velocity account. It can never withdraw from Velocity. The shared testnet reserve is only a labelled demo/testnet fallback.
+          </p>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
         <ModeTile
           title="My wallet"
           note="Primary. One capped approval."
@@ -72,20 +92,7 @@ export function FundingSourceFields({
         disabled={disabled}
         evmOnly={walletMode}
       />
-      {walletMode && (
-        <WalletAllowance
-          chain={evmChain}
-          cap={value.evmAllowanceCap}
-          evmAddress={value.evmAddress}
-          fallback={value.fallbackToReserve}
-          disabled={disabled}
-          showRevoke={showRevoke}
-          compact={compact}
-          onCap={(evmAllowanceCap) => onChange({ ...value, evmAllowanceCap })}
-          onFallback={(fallbackToReserve) => onChange({ ...value, fallbackToReserve })}
-          onAddress={(evmAddress) => onChange({ ...value, evmAddress })}
-        />
-      )}
+      {section === "all" && walletMode && evm}
     </div>
   );
 }
@@ -111,7 +118,7 @@ function WalletAllowance({
   fallback,
   disabled,
   showRevoke,
-  compact,
+  compact: _compact,
   onCap,
   onFallback,
   onAddress,
@@ -217,7 +224,7 @@ function WalletAllowance({
         </Button>
       )}
       {owner && (
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px] sm:grid-cols-3">
+        <dl className="grid grid-cols-3 gap-x-3 gap-y-1.5 text-[13px]">
           <div>
             <dt className="text-muted">Test USDC</dt>
             <dd className="tabular-nums">{src.data?.usdc != null ? usd(src.data.usdc) : "…"}</dd>
@@ -226,7 +233,7 @@ function WalletAllowance({
             <dt className="text-muted">Remaining allowance</dt>
             <dd className="tabular-nums">{src.data?.allowance != null ? usd(src.data.allowance) : "…"}</dd>
           </div>
-          <div className="col-span-2 min-w-0 sm:col-span-1">
+          <div className="min-w-0">
             <dt className="text-muted">Spender</dt>
             <dd className="min-w-0">{spender ? <Addr value={spender} head={4} tail={4} /> : "…"}</dd>
           </div>
@@ -238,16 +245,16 @@ function WalletAllowance({
           <a href={TIDEPOOL_FAUCET} target="_blank" rel="noopener noreferrer" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink">Tidepool faucet</a>.
         </p>
       )}
-      {!compact && (
-        <Field label="Allowance cap (USDC)" hint="The most the keeper may ever pull from this wallet. You can lower it to zero (revoke) at any time.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Allowance cap (USDC)" hint="The most the keeper may ever pull. Revoke any time with approve(0).">
           <input className={inputCls} inputMode="decimal" disabled={disabled} value={String(cap)} onChange={(e) => onCap(Number(e.target.value) || 0)} />
         </Field>
-      )}
-      <div className="flex items-start justify-between gap-3 rounded-2xl bg-surface px-3.5 py-3">
-        <div className="min-w-0 text-[12.5px] leading-[18px] text-muted">
-          If my allowance or balance is too low, use the <b className="font-medium text-ink/80">shared testnet reserve</b> as a labelled demo/testnet fallback.
+        <div className="flex items-start justify-between gap-3 rounded-2xl bg-surface px-3.5 py-3">
+          <div className="min-w-0 text-[12.5px] leading-[18px] text-muted">
+            If allowance or balance is too low, use the <b className="font-medium text-ink/80">shared testnet reserve</b> as a labelled fallback.
+          </div>
+          <Switch checked={fallback} onChange={onFallback} label="Testnet fallback" disabled={disabled} />
         </div>
-        <Switch checked={fallback} onChange={onFallback} label="Testnet fallback" disabled={disabled} />
       </div>
       {showRevoke && evm.isConnected && (
         <div className="flex flex-wrap gap-2">

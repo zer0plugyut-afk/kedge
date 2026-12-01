@@ -26,7 +26,7 @@ export function SourceChainPicker({ value, onChange, disabled, evmOnly = false }
   return (
     <div>
       <div className="mb-2 text-[13px] text-muted">Source chain for top-ups</div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${live.length <= 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
         {live.map((c) => {
           const on = value === c.id;
           return (
@@ -35,7 +35,7 @@ export function SourceChainPicker({ value, onChange, disabled, evmOnly = false }
               type="button"
               disabled={disabled}
               onClick={() => onChange(c.id)}
-              className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left ring-1 ring-inset transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-surface text-ink ring-ink/20" : "bg-well text-ink/80 ring-transparent hover:bg-surface hover:ring-ink/[0.07]"}`}
+              className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-2xl px-2.5 py-2 text-left ring-1 ring-inset transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? "bg-surface text-ink ring-ink/20" : "bg-well text-ink/80 ring-transparent hover:bg-surface hover:ring-ink/[0.07]"}`}
             >
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.id] ?? "bg-ink/30"}`} />
               <span className="min-w-0">
@@ -47,17 +47,12 @@ export function SourceChainPicker({ value, onChange, disabled, evmOnly = false }
           );
         })}
       </div>
-      <p className="mt-2 text-[12px] leading-[17px] text-muted">{evmOnly ? "Own-wallet pulls run on Ethereum, Base or Arbitrum Sepolia. Tidepool routes that test USDC to Velocity dUSDT on Solana devnet." : "Tidepool routes test USDC to Velocity dUSDT on Solana devnet. Settling on this deployment: " + live.map((c) => c.short).join(", ") + "."}</p>
-      {!evmOnly && <details className="mt-2 text-[12px] text-muted">
-        <summary className="cursor-pointer select-none text-ink/70 hover:text-ink">Other Tidepool chains, and why they are not selectable yet</summary>
-        <ul className="mt-2 space-y-1.5">
-          {later.map((c) => (
-            <li key={c.id} className="leading-[17px]">
-              <b className="font-medium text-ink/80">{c.label}.</b> {c.note}
-            </li>
-          ))}
-        </ul>
-      </details>}
+      <p className="mt-2 text-[12px] leading-[17px] text-muted">
+        {evmOnly
+          ? "Own-wallet pulls run on Ethereum, Base or Arbitrum Sepolia."
+          : "Tidepool routes test USDC to Velocity dUSDT on Solana devnet."}
+        {!evmOnly && later.length ? ` Not yet selectable: ${later.map((c) => c.short).join(", ")}.` : ""}
+      </p>
     </div>
   );
 }

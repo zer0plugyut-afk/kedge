@@ -9,7 +9,7 @@ import { health, liquidationPrice, priceAtHealth, touchProbability } from "@/lib
 import { useKedgeWallet } from "@/lib/solana-client";
 import type { MarketRow, Side } from "@/lib/types";
 import { FlowFooter, useFlow, type Step } from "../flow";
-import { AmountWell, Modal } from "../ui/extra";
+import { AmountWell, Modal, Stepper } from "../ui/extra";
 import { Icon } from "../ui/icons";
 import { Segmented, StatusNote } from "../ui/ui";
 import { useOpenModal } from "../app-shell";
@@ -24,17 +24,20 @@ export function OpenPositionModal({ open, onOpenChange }: { open: boolean; onOpe
   };
   const m = markets.data?.find((x) => x.id === market);
   return (
-    <Modal open={open} onOpenChange={close} title={m ? `${m.id} perp` : "Open position"}>
-      {!m ? (
-        <MarketPicker markets={markets.data ?? []} onPick={setMarket} />
-      ) : (
-        <>
-          <button type="button" onClick={() => setMarket(null)} className="-mt-1 mb-3 inline-flex cursor-pointer items-center gap-1 text-[13px] text-muted hover:text-ink">
-            <Icon name="arrow-left" size={14} /> All markets
-          </button>
+    <Modal
+      open={open}
+      onOpenChange={close}
+      title={m ? `${m.id} perp` : "Open position"}
+      size="lg"
+    >
+      <Stepper steps={["Market", "Size and sign"]} at={m ? 1 : 0} onPick={(i) => i === 0 && setMarket(null)} />
+      <div className="mt-4 pb-1">
+        {!m ? (
+          <MarketPicker markets={markets.data ?? []} onPick={setMarket} />
+        ) : (
           <OpenForm m={m} onClose={() => close(false)} />
-        </>
-      )}
+        )}
+      </div>
     </Modal>
   );
 }
@@ -44,7 +47,7 @@ function MarketPicker({ markets, onPick }: { markets: MarketRow[]; onPick: (id: 
     <button
       type="button"
       onClick={() => onPick(m.id)}
-      className="group flex cursor-pointer flex-col gap-3 rounded-2xl bg-well p-3.5 text-left ring-1 ring-inset ring-transparent transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-surface hover:shadow-[0_10px_24px_-14px_rgba(10,20,40,0.35)] hover:ring-ink/[0.07]"
+      className="group flex cursor-pointer flex-col gap-2 rounded-2xl bg-well p-3 text-left ring-1 ring-inset ring-transparent transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-surface hover:shadow-[0_10px_24px_-14px_rgba(10,20,40,0.35)] hover:ring-ink/[0.07]"
     >
       <span className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
@@ -59,14 +62,14 @@ function MarketPicker({ markets, onPick }: { markets: MarketRow[]; onPick: (id: 
   );
   const majors = markets.filter((m) => !m.longTail), tail = markets.filter((m) => m.longTail);
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <section>
         <h3 className="mb-2 flex items-center gap-1.5 text-[13px] text-muted"><Icon name="anchor" size={13} /> Long tail, Phoenix margin specs</h3>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{tail.map((m) => <Tile key={m.id} m={m} />)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{tail.map((m) => <Tile key={m.id} m={m} />)}</div>
       </section>
       <section>
         <h3 className="mb-2 flex items-center gap-1.5 text-[13px] text-muted"><Icon name="stack" size={13} /> Majors, Velocity devnet margin</h3>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{majors.map((m) => <Tile key={m.id} m={m} />)}</div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{majors.map((m) => <Tile key={m.id} m={m} />)}</div>
       </section>
       <p className="text-[12px] leading-4 text-muted">Velocity devnet's price feed is stale, so this is a paper trade at the live CoinGecko price, backed by your real dUSDT.</p>
       <CoinGeckoMark className="mt-2" />

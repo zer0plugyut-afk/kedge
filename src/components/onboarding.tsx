@@ -117,9 +117,40 @@ export function Onboarding({ open, onOpenChange, onAction }: { open: boolean; on
     }
   };
   return (
-    <Modal open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())} title="How Kedge works" wide>
+    <Modal
+      open={open}
+      onOpenChange={(o) => (o ? onOpenChange(true) : close())}
+      title="How Kedge works"
+      size="lg"
+      footer={
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => close("skipped")} className="mr-auto cursor-pointer text-[13px] text-muted hover:text-ink">
+            Skip
+          </button>
+          {at > 0 && (
+            <Button variant="ghost" onClick={() => setAt((n) => n - 1)}>
+              Back
+            </Button>
+          )}
+          {page.cta && (
+            <Button variant="ghost" onClick={() => go(page)}>
+              {page.cta.label}
+            </Button>
+          )}
+          {at < list.length - 1 ? (
+            <Button variant="primary" onClick={() => setAt((n) => n + 1)}>
+              Next
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={() => close("done")}>
+              Done
+            </Button>
+          )}
+        </div>
+      }
+    >
       <Stepper steps={[...STEPS]} at={at} onPick={(i) => i <= at && setAt(i)} />
-      <div className="mt-5 flex items-start gap-3">
+      <div className="mt-5 mb-1 flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-well text-ink">
           <Icon name={page.icon} size={20} />
         </span>
@@ -127,30 +158,6 @@ export function Onboarding({ open, onOpenChange, onAction }: { open: boolean; on
           <h3 className="text-[16px] leading-5 tracking-[-0.03em]">{page.title}</h3>
           <div className="mt-2 text-[13.5px] leading-[20px] text-muted">{page.body}</div>
         </div>
-      </div>
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => close("skipped")} className="mr-auto cursor-pointer text-[13px] text-muted hover:text-ink">
-          Skip
-        </button>
-        {at > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setAt((n) => n - 1)}>
-            Back
-          </Button>
-        )}
-        {page.cta && (
-          <Button variant="ghost" size="sm" onClick={() => go(page)}>
-            {page.cta.label}
-          </Button>
-        )}
-        {at < list.length - 1 ? (
-          <Button variant="primary" size="sm" onClick={() => setAt((n) => n + 1)}>
-            Next
-          </Button>
-        ) : (
-          <Button variant="primary" size="sm" onClick={() => close("done")}>
-            Done
-          </Button>
-        )}
       </div>
     </Modal>
   );
