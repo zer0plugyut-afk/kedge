@@ -15,6 +15,8 @@ Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.m
 - Status: tested on LiteSVM against Phoenix's real programs and official Rise fixture. Not deployed; it needs an audit and real funds. The app never signs or spends on mainnet.
 - Guard account: guard PDA ["guard", user] (user, keeper, keeper_enabled, max_topup, daily_cap, UTC day, spent_today) and authority PDA ["authority", user] (the Phoenix trader wallet; owns the Phoenix trader account, the USDC guard vault and the Phoenix collateral account). Signers: init/user_withdraw/set_limits/set_keeper/close = user; keeper_deposit = the named keeper while enabled. Caps fail on chain (6002 per top-up, 6003 daily). Exit: revoke, user_withdraw everything to the user's own USDC account, close.
 
+- Privacy mode (optional, off by default): guard field confidential: true makes top-up quotes use Tidepool confidentiality "basic". It hides which EVM wallet funded the top-up (no public tx links it to the Solana account). The amount deposited into the perps margin is still visible on-chain. About one to two minutes slower. The viewKey stays server-side; confidential receipts show a Confidential badge and omit the EVM address.
+
 ## What's real vs simulated
 - Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, per-user capped EVM allowance (approve + keeper transferFrom while away), every top-up hop (origin-chain tx, Tidepool settlement, Solana payout, Velocity deposit into that user's account only). The shared testnet reserve is a labelled demo/testnet fallback.
 - Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.

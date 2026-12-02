@@ -155,7 +155,8 @@ export async function topUp(p: PositionRow, d: Decision) {
           ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from the ${r.sourceChain} shared testnet reserve (demo/testnet fallback)`
           : `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from the ${r.sourceChain} shared testnet reserve`
       : `Top-up on ${p.market} failed`,
-    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, sourceChain: r.sourceChain, payer: r.payer, evmAddress: store.guard(p.wallet).evmAddress, steps: r.steps },
+    // Confidential receipts are public too, so they leave out the EVM address.
+    data: { topUpId: r.id, requested: d.amount, deposited: r.deposited, sourceChain: r.sourceChain, payer: r.payer, confidential: r.confidential, evmAddress: r.confidential ? null : store.guard(p.wallet).evmAddress, steps: r.steps },
   });
   return r;
 }

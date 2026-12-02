@@ -26,16 +26,19 @@ function open(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS topups (
       id INTEGER PRIMARY KEY AUTOINCREMENT, wallet TEXT NOT NULL, position_id INTEGER, amount REAL NOT NULL,
       status TEXT NOT NULL, steps TEXT NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER);
+    CREATE TABLE IF NOT EXISTS topup_keys (topup_id INTEGER PRIMARY KEY, deposit_address TEXT NOT NULL, view_key TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS faucet (wallet TEXT NOT NULL, at INTEGER NOT NULL);
   `);
+  // Older databases: add the confidential flag to receipts. The Tidepool viewKey lives in topup_keys, never in a public row.
+  try { db.exec("ALTER TABLE topups ADD COLUMN confidential INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ }
   return db;
 }
 
 export type PositionRow = { id: number; wallet: string; market: string; side: Side; size: number; entry: number; margin: number; mode: "live" | "replay"; opened_at: number; closed_at: number | null; close_price: number | null; close_reason: string | null };
 export type EventRow = { id: number; wallet: string; position_id: number | null; at: number; kind: string; action: string; title: string; data: Record<string, unknown> };
 export type Step = { label: string; state: "wait" | "now" | "done" | "fail"; detail?: string; txs?: { label: string; url: string; hash: string }[] };
-export type TopUpRow = { id: number; wallet: string; position_id: number | null; amount: number; status: "running" | "done" | "failed"; steps: Step[]; started_at: number; finished_at: number | null };
+export type TopUpRow = { id: number; wallet: string; position_id: number | null; amount: number; status: "running" | "done" | "failed"; steps: Step[]; started_at: number; finished_at: number | null; confidential: number };
 
 export const store = {
   guard(wallet: string): Guard & { saved: boolean } {
@@ -95,13 +98,21 @@ export const store = {
     return r ? { ...r, data: JSON.parse(r.json) as Record<string, unknown> } : undefined;
   },
 
-  startTopUp(wallet: string, positionId: number | null, amount: number, steps: Step[]): number {
-    const r = open().prepare("INSERT INTO topups (wallet, position_id, amount, status, steps, started_at) VALUES (?, ?, ?, 'running', ?, ?)").run(wallet, positionId, amount, JSON.stringify(steps), Date.now());
+  startTopUp(wallet: string, positionId: number | null, amount: number, steps: Step[], confidential = false): number {
+    const r = open().prepare("INSERT INTO topups (wallet, position_id, amount, status, steps, started_at, confidential) VALUES (?, ?, ?, 'running', ?, ?, ?)").run(wallet, positionId, amount, JSON.stringify(steps), Date.now(), confidential ? 1 : 0);
     return Number(r.lastInsertRowid);
   },
   updateTopUp(id: number, steps: Step[], status?: "done" | "failed") {
     if (status) open().prepare("UPDATE topups SET steps = ?, status = ?, finished_at = ? WHERE id = ?").run(JSON.stringify(steps), status, Date.now(), id);
     else open().prepare("UPDATE topups SET steps = ? WHERE id = ?").run(JSON.stringify(steps), id);
+  },
+  /** Server-only: the Tidepool viewKey for a confidential top-up, so its status can still be checked. Never returned by an API. */
+  saveViewKey(topUpId: number, depositAddress: string, viewKey: string) {
+    open().prepare("INSERT OR REPLACE INTO topup_keys (topup_id, deposit_address, view_key, at) VALUES (?, ?, ?, ?)").run(topUpId, depositAddress, viewKey, Date.now());
+  },
+  viewKey(depositAddress: string): string | null {
+    const r = open().prepare("SELECT view_key FROM topup_keys WHERE deposit_address = ?").get(depositAddress) as { view_key: string } | undefined;
+    return r?.view_key ?? null;
   },
   topUps(wallet: string, limit = 20): TopUpRow[] {
     return (open().prepare("SELECT * FROM topups WHERE wallet = ? ORDER BY id DESC LIMIT ?").all(wallet, limit) as (Omit<TopUpRow, "steps"> & { steps: string })[]).map((r) => ({ ...r, steps: JSON.parse(r.steps) as Step[] }));

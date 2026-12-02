@@ -34,6 +34,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     sourceChain: DEFAULT_WALLET_CHAIN,
     evmAddress: null,
     evmAllowanceCap: 50,
+    confidential: false,
   });
   useEffect(() => {
     const saved = acct.data?.guard;
@@ -44,6 +45,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
       sourceChain: saved.fundingSource === "reserve" ? (saved.sourceChain ?? DEFAULT_WALLET_CHAIN) : (isLiveEvmSourceChain(saved.sourceChain) ? saved.sourceChain : DEFAULT_WALLET_CHAIN),
       evmAddress: saved.evmAddress ?? null,
       evmAllowanceCap: saved.evmAllowanceCap || 50,
+      confidential: saved.confidential === true,
     });
   }, [acct.data?.guard]);
   const close = (o: boolean) => {
@@ -62,6 +64,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     fallbackToReserve: funding.fallbackToReserve,
     evmAddress: funding.evmAddress,
     evmAllowanceCap: funding.evmAllowanceCap,
+    confidential: funding.confidential,
   };
   const exists = !!acct.data?.velocity.exists;
   const d = Number(deposit);
@@ -238,7 +241,7 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
         <div><dt className="text-muted">Daily cap</dt><dd className="tabular-nums">{guard.dailyCap}</dd></div>
         <div className="min-w-0">
           <dt className="text-muted">Funding</dt>
-          <dd className="truncate">{guard.fundingSource === "wallet" ? `Your ${chain?.short ?? "EVM"} wallet` : "Shared reserve"}</dd>
+          <dd className="truncate">{guard.fundingSource === "wallet" ? `Your ${chain?.short ?? "EVM"} wallet` : "Shared reserve"}{guard.confidential ? " · confidential" : ""}</dd>
         </div>
       </dl>
       <ul className="space-y-1.5 text-[12.5px] leading-[18px] text-muted">

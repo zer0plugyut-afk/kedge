@@ -134,7 +134,7 @@ async function run(r: ReplayState) {
         realSpent += d.amount;
         r.position = { ...r.position, collateral: r.position.collateral + res.deposited };
         r.topUps.push({ candleTime: c.time, amount: d.amount, deposited: res.deposited, real: true, ok: res.ok, steps: res.steps });
-        store.log({ wallet: demo, position_id: null, kind: "replay", action: res.ok ? "done" : "failed", title: `Replay ${s.title}: ${res.ok ? `real top-up ${res.deposited.toFixed(2)} dUSDT` : "top-up failed"}`, data: { scenario: s.id, candleTime: c.time, reasons: d.reasons, steps: res.steps } });
+        store.log({ wallet: demo, position_id: null, kind: "replay", action: res.ok ? "done" : "failed", title: `Replay ${s.title}: ${res.ok ? `real top-up ${res.deposited.toFixed(2)} dUSDT` : "top-up failed"}`, data: { scenario: s.id, candleTime: c.time, reasons: d.reasons, confidential: res.confidential, steps: res.steps } });
         r.live = null;
         r.status = "running";
       } else {

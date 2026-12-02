@@ -29,6 +29,7 @@ export function parseGuard(raw: unknown): Guard {
     fallbackToReserve: g.fallbackToReserve === false ? false : true,
     evmAddress: parseEvmAddress(g.evmAddress),
     evmAllowanceCap: num(g.evmAllowanceCap ?? DEFAULT_GUARD.evmAllowanceCap, 0, 1000, "EVM allowance cap"),
+    confidential: g.confidential === true,
   };
   if (out.triggerHealth >= out.targetHealth) throw new HttpError(400, "Target health must be above the trigger");
   if (out.warnHealth < out.triggerHealth) throw new HttpError(400, "Warn health must be at or above the trigger");

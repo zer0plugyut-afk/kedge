@@ -128,6 +128,8 @@ export type Guard = {
   fallbackToReserve: boolean;
   evmAddress: string | null;
   evmAllowanceCap: number;
+  /** Confidential mode: Tidepool quotes use confidentiality "basic", so no public tx links the funding EVM wallet to the Solana payout. Default off (public). */
+  confidential: boolean;
 };
 
 export const DEFAULT_GUARD: Guard = {
@@ -146,6 +148,7 @@ export const DEFAULT_GUARD: Guard = {
   fallbackToReserve: true,
   evmAddress: null,
   evmAllowanceCap: 50,
+  confidential: false,
 };
 
 /** Smallest top-up (USD) that lifts health to `target`, or null if no amount up to `cap` can. */

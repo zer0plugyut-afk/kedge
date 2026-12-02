@@ -22,6 +22,7 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 - [How Solana is used](#how-solana-is-used)
 - [Supported venues](#supported-venues)
 - [Mainnet path](#mainnet-path)
+- [Privacy mode](#privacy-mode)
 - [Architecture](#architecture)
 - [Code structure](#code-structure)
 - [What's real, what's simulated](#whats-real-whats-simulated)
@@ -197,6 +198,16 @@ The in-app **Testnet / Mainnet** switch (top bar, persisted as `kedge:network`) 
 Agent: `curl -s "$KEDGE_URL/api/mainnet/simulate?trader=<wallet>"` (set `KEDGE_URL` to `http://localhost:3000` or `<your-deploy-url>`). In the app: `/app/mainnet`.
 
 <p align="center"><img src="docs/shots/mainnet.png" alt="Mainnet dry run in the app: the top bar is on Mainnet, the dry-run banner is visible, and nothing is signed, sent, or spent" width="760"></p>
+
+## Privacy mode
+
+Turn on **Confidential mode** in the Guard funding step (setup wizard or Guard settings). It is off by default, so top-ups are public unless you choose otherwise.
+
+- **What it hides:** which wallet funded the top-up. Kedge asks Tidepool for the quote with `confidentiality: "basic"`, so the swap settles as a Confidential Intents swap: your deposit goes into Tidepool's treasury and the payout to Solana is a separate transaction. No public transaction links your EVM wallet to your Solana account, and Tidepool's public status hides the parties, amounts and swap transactions. Kedge's public receipts for a confidential top-up also leave out your EVM address and the origin-chain transaction.
+- **What it doesn't hide:** the amount deposited into your perps margin. The Velocity deposit is an ordinary on-chain transaction, so your collateral change is still visible. Tidepool and Kedge's keeper still know the route while it settles, and on a quiet testnet an observer could guess a pair from timing and similar amounts.
+- **Speed:** confidential top-ups take longer, usually one to two minutes more, because Tidepool seals the route in a TEE before paying out.
+- **View key:** each confidential quote returns a `viewKey`. Kedge stores it server-side only, to check the swap's full status; it never appears in an API response, receipt or log.
+- Receipts for confidential top-ups carry a **Confidential** badge in the decision log.
 
 ## Architecture
 

@@ -59,7 +59,7 @@ function Row({ e }: { e: Event }) {
   const [open, setOpen] = useState(false);
   const k = KIND[e.kind] ?? KIND.decision;
   const tone = e.action === "top_up" || e.action === "done" ? "sky" : e.action === "blocked" || e.action === "failed" || e.action === "liquidated" ? "down" : e.action === "warn" ? "warn" : e.action === "hold" || e.action === "survived" ? "up" : k.tone;
-  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number; sourceChain?: string };
+  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number; sourceChain?: string; confidential?: boolean };
   const expandable = !!(d.steps?.length || d.inputs || d.reasons);
   return (
     <li className="px-2 py-3 sm:px-3">
@@ -73,6 +73,7 @@ function Row({ e }: { e: Event }) {
             <Pill tone={tone}>{e.action.replace("_", " ")}</Pill>
             {d.shadowPct ? <Pill tone="sky" icon="eye">shadow {d.shadowPct}%</Pill> : null}
             {d.sourceChain ? <Pill tone="neutral">{d.sourceChain}</Pill> : null}
+            {d.confidential ? <Pill tone="neutral" icon="lock">Confidential</Pill> : null}
           </span>
           {d.reasons?.[0] && <span className="mt-0.5 block truncate text-[12.5px] text-muted">{d.reasons.join(" ")}</span>}
           <TxLinks txs={d.txs} />

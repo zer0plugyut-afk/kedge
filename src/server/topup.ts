@@ -22,7 +22,7 @@ import { shared } from "./global";
 const queue = shared("topups", () => ({ chain: Promise.resolve() as Promise<unknown> }));
 export const busy = shared("topup-busy", () => ({ now: false }));
 
-export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; payer: Payer["kind"] | "reserve-fallback"; steps: Step[] };
+export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; payer: Payer["kind"] | "reserve-fallback"; confidential: boolean; steps: Step[] };
 
 export function runTopUp(owner: string, positionId: number | null, usd: number, onStep?: (steps: Step[]) => void, sourceChain?: SourceChainId): Promise<TopUpResult> {
   const next = queue.chain.then(() => execute(owner, positionId, usd, onStep, sourceChain));
@@ -32,7 +32,7 @@ export function runTopUp(owner: string, positionId: number | null, usd: number, 
 
 export type Payer = { kind: "wallet"; owner: `0x${string}` } | { kind: "reserve"; fallback: boolean };
 
-function stepsFor(label: string, payer: Payer): Step[] {
+function stepsFor(label: string, payer: Payer, confidential = false): Step[] {
   const pay =
     payer.kind === "wallet"
       ? `Pull test USDC from your ${label} wallet (capped allowance)`
@@ -40,9 +40,9 @@ function stepsFor(label: string, payer: Payer): Step[] {
         ? `Pay test USDC from the ${label} shared testnet reserve (demo/testnet fallback; your allowance or balance was too low)`
         : `Pay test USDC from the ${label} shared testnet reserve`;
   const steps: Step[] = [
-    { label: `Quote on Tidepool (NEAR Intents testnet) from ${label}`, state: "wait" },
+    { label: confidential ? `Confidential quote on Tidepool (NEAR Intents testnet) from ${label}` : `Quote on Tidepool (NEAR Intents testnet) from ${label}`, state: "wait" },
     { label, state: "wait" },
-    { label: "Tidepool settles on Solana devnet", state: "wait" },
+    { label: confidential ? "Tidepool settles confidentially on Solana devnet" : "Tidepool settles on Solana devnet", state: "wait" },
     { label: "Keeper deposits into Velocity as delegate", state: "wait" },
   ];
   steps[1] = { ...steps[1], label: pay };
@@ -77,8 +77,9 @@ async function execute(owner: string, positionId: number | null, usd: number, on
   const chain = chainById(isLiveSourceChain(idHint) ? idHint : "near-testnet")!;
   if (!chain.live || !chain.usdc) throw new Error(`${chain.label} is not a live source chain on this deployment`);
   const payer = await resolvePayer(owner, usd);
-  const steps: Step[] = stepsFor(chain.label, payer);
-  const id = store.startTopUp(owner, positionId, usd, steps);
+  const confidential = guard.confidential === true;
+  const steps: Step[] = stepsFor(chain.label, payer, confidential);
+  const id = store.startTopUp(owner, positionId, usd, steps, confidential);
   const set = (i: number, patch: Partial<Step>) => {
     steps[i] = { ...steps[i], ...patch };
     store.updateTopUp(id, steps);
@@ -96,9 +97,12 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     if (!refundTo) throw new Error("No refund address is configured for this source chain");
 
     set(0, { state: "now" });
-    const q = await tidepool.quote({ originAsset: chain.usdc.assetId, amountBase, recipient: keeper.publicKey.toBase58(), refundTo });
+    const q = await tidepool.quote({ originAsset: chain.usdc.assetId, amountBase, recipient: keeper.publicKey.toBase58(), refundTo, confidential });
+    // Server-side only: the viewKey unlocks the unredacted status. It never goes into a receipt, log or API response.
+    if (q.viewKey) store.saveViewKey(id, q.depositAddress, q.viewKey);
+    const viewKey = q.viewKey;
     const out = Number(q.amountOut) / 10 ** ASSETS.solDusdt.decimals;
-    set(0, { state: "done", detail: `${usd.toFixed(2)} USDC on ${chain.label} → ${out.toFixed(4)} dUSDT · deposit ${q.depositAddress.slice(0, 6)}…${q.depositAddress.slice(-4)}`, txs: [{ label: "Tidepool swap", url: tidepool.swapExplorerUrl(q.depositAddress), hash: q.depositAddress }] });
+    set(0, { state: "done", detail: `${usd.toFixed(2)} USDC on ${chain.label} → ${out.toFixed(4)} dUSDT · deposit ${q.depositAddress.slice(0, 6)}…${q.depositAddress.slice(-4)}${confidential ? " · confidential (route sealed)" : ""}`, txs: [{ label: "Tidepool swap", url: tidepool.swapExplorerUrl(q.depositAddress), hash: q.depositAddress }] });
 
     at = 1;
     set(1, { state: "now" });
@@ -125,20 +129,24 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     void tidepool.submitDeposit(payHash, q.depositAddress);
     const payDetail =
       payer.kind === "wallet"
-        ? `${usd.toFixed(2)} USDC pulled from ${payer.owner.slice(0, 6)}…${payer.owner.slice(-4)} on ${chain.label}`
+        ? confidential
+          ? `${usd.toFixed(2)} USDC pulled from your wallet on ${chain.label} (address and tx kept out of this public receipt)`
+          : `${usd.toFixed(2)} USDC pulled from ${payer.owner.slice(0, 6)}…${payer.owner.slice(-4)} on ${chain.label}`
         : payer.fallback
           ? `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve (demo/testnet fallback)`
           : `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve`;
-    set(1, { state: "done", detail: payDetail, txs: [{ label: payLabel, url: payUrl, hash: payHash }] });
+    // Confidential + own wallet: the origin tx names the user's EVM wallet, so the public receipt leaves it out.
+    set(1, { state: "done", detail: payDetail, txs: confidential && payer.kind === "wallet" ? [] : [{ label: payLabel, url: payUrl, hash: payHash }] });
 
     at = 2;
     set(2, { state: "now", detail: "Waiting for the solver…" });
-    const deadline = Date.now() + 5 * 60_000;
-    let st = await tidepool.status(q.depositAddress);
+    const waitMin = confidential ? 10 : 5;
+    const deadline = Date.now() + waitMin * 60_000;
+    let st = await tidepool.status(q.depositAddress, viewKey);
     while (!["SUCCESS", "REFUNDED", "FAILED"].includes(st.status)) {
-      if (Date.now() > deadline) throw new Error(`Tidepool still ${st.status} after 5 minutes`);
+      if (Date.now() > deadline) throw new Error(`Tidepool still ${st.status} after ${waitMin} minutes`);
       await new Promise((r) => setTimeout(r, 4000));
-      st = await tidepool.status(q.depositAddress);
+      st = await tidepool.status(q.depositAddress, viewKey);
       set(2, { detail: `Status: ${st.status.toLowerCase().replace(/_/g, " ")}` });
     }
     if (st.status !== "SUCCESS") throw new Error(`Tidepool swap ended ${st.status}`);
@@ -158,11 +166,11 @@ async function execute(owner: string, positionId: number | null, usd: number, on
     if (positionId !== null) store.addMargin(positionId, amount);
     set(3, { state: "done", detail: `${amount.toFixed(4)} dUSDT added to the account's collateral`, txs: [{ label: "Velocity deposit", url: solTxUrl(sig), hash: sig }] });
     store.updateTopUp(id, steps, "done");
-    return { id, deposited: amount, ok: true, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", steps };
+    return { id, deposited: amount, ok: true, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", confidential, steps };
   } catch (e) {
     set(at, { state: "fail", detail: (e as Error).message.slice(0, 220) });
     store.updateTopUp(id, steps, "failed");
-    return { id, deposited: 0, ok: false, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", steps };
+    return { id, deposited: 0, ok: false, sourceChain: chain.id, payer: payer.kind === "wallet" ? "wallet" : payer.fallback ? "reserve-fallback" : "reserve", confidential, steps };
   } finally {
     busy.now = false;
   }

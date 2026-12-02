@@ -20,6 +20,8 @@ export type FundingDraft = {
   sourceChain: SourceChainId;
   evmAddress: string | null;
   evmAllowanceCap: number;
+  /** Confidential mode for Tidepool top-ups. Default off (public). */
+  confidential: boolean;
 };
 
 export function FundingSourceFields({
@@ -92,7 +94,23 @@ export function FundingSourceFields({
         disabled={disabled}
         evmOnly={walletMode}
       />
+      <ConfidentialToggle checked={value.confidential} disabled={disabled} onChange={(confidential) => onChange({ ...value, confidential })} />
       {section === "all" && walletMode && evm}
+    </div>
+  );
+}
+
+/** Confidential mode: Tidepool settles each top-up as a Confidential Intents swap (confidentiality "basic"). */
+export function ConfidentialToggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-2xl bg-well px-3.5 py-3">
+      <div className="min-w-0">
+        <div className="text-[14px] tracking-[-0.02em]">Confidential mode</div>
+        <p className="mt-0.5 text-[12.5px] leading-[18px] text-muted">
+          Hides which wallet funded the top-up: no public transaction links your EVM wallet to your Solana account. The amount deposited into your perps margin is still visible on-chain. Confidential top-ups take longer, usually one to two minutes more. Off by default.
+        </p>
+      </div>
+      <Switch checked={checked} onChange={onChange} label="Confidential mode" disabled={disabled} />
     </div>
   );
 }

@@ -72,6 +72,7 @@ function SourceNote({ a, status }: { a?: Account; status?: Status }) {
       <span>
         Capped allowance from <Addr value={g.evmAddress} href={chainById(g.sourceChain)?.explorerAddr?.(g.evmAddress)} head={6} tail={4} />
         {g.fallbackToReserve ? " · shared reserve is the labelled testnet fallback" : ""}
+        {g.confidential ? " · confidential mode on" : ""}
       </span>
     );
   }
@@ -122,6 +123,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
     sourceChain: a.guard.sourceChain,
     evmAddress: a.guard.evmAddress ?? null,
     evmAllowanceCap: a.guard.evmAllowanceCap || 50,
+    confidential: a.guard.confidential === true,
   });
   useEffect(() => {
     setV(Object.fromEntries(FIELDS.map((f) => [f.k, String(Number(a.guard[f.k]) * (f.scale ?? 1))])));
@@ -133,6 +135,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
       sourceChain: a.guard.sourceChain,
       evmAddress: a.guard.evmAddress ?? null,
       evmAllowanceCap: a.guard.evmAllowanceCap || 50,
+      confidential: a.guard.confidential === true,
     });
   }, [a.guard]);
   const guard = useMemo<Guard>(() => ({
@@ -145,6 +148,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
     fallbackToReserve: funding.fallbackToReserve,
     evmAddress: funding.evmAddress,
     evmAllowanceCap: funding.evmAllowanceCap,
+    confidential: funding.confidential,
   }), [a.guard, v, enabled, shadow, funding]);
   const steps = useMemo<Step<object>[]>(() => [{ label: "Sign the new limits (free message)", run: async () => { const { saved: _s, ...g } = guard as Guard & { saved?: boolean }; await signAction("save-guard", g, "/api/guard"); await qc.invalidateQueries({ queryKey: ["account"] }); } }], [guard, signAction, qc]);
   const flow = useFlow(steps, () => ({}));

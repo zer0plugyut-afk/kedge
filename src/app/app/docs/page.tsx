@@ -20,6 +20,7 @@ const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "decide", title: "How the keeper decides", icon: "robot" },
   { id: "mainnet", title: "Mainnet path", icon: "eye" },
   { id: "topup", title: "The cross-chain top-up", icon: "bridge" },
+  { id: "privacy", title: "Privacy mode", icon: "lock" },
   { id: "log", title: "Decision log and receipts", icon: "log" },
   { id: "revoke", title: "How to revoke", icon: "x-circle" },
   { id: "real", title: "What's real, what's simulated", icon: "eye" },
@@ -224,6 +225,16 @@ export default function Docs() {
             ]}
           />
           <Note>End to end this takes about 45–60 seconds on testnet. Top-ups run one at a time so nonces and balances never race.</Note>
+        </Section>
+
+        <Section id="privacy" title="Privacy mode" icon="lock">
+          <p>Turn on <b className="font-medium">Confidential mode</b> in the Guard funding step (the setup wizard or Guard settings). It is off by default, so top-ups stay public unless you choose otherwise. Kedge then asks Tidepool for each quote with <Mono>confidentiality: &quot;basic&quot;</Mono>, and the swap settles as a Confidential Intents swap.</p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li><b className="font-medium">Hidden:</b> which wallet funded the top-up. Your deposit goes into Tidepool&apos;s treasury and the Solana payout is a separate transaction, so no public transaction links your EVM wallet to your Solana account. Kedge&apos;s public receipts also leave out your EVM address and the origin-chain transaction.</li>
+            <li><b className="font-medium">Still visible:</b> the amount deposited into your perps margin. The Velocity deposit is an ordinary on-chain transaction. Tidepool and Kedge&apos;s keeper still know the route while it settles, and on a quiet testnet timing and similar amounts can hint at a pair.</li>
+            <li><b className="font-medium">Slower:</b> confidential top-ups usually take one to two minutes longer, because the route is sealed in a TEE before the payout.</li>
+          </ul>
+          <Note>Each confidential quote returns a view key. Kedge keeps it server-side only, to check the swap&apos;s full status; it never appears in an API response, receipt or log. Confidential receipts carry a Confidential badge in the decision log.</Note>
         </Section>
 
         <Section id="log" title="Decision log and receipts" icon="log">

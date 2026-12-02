@@ -10,6 +10,6 @@ export const POST = route(async (req: Request) => {
   const { wallet, payload } = verifySigned<Guard>("save-guard", await req.json());
   const g = parseGuard(payload);
   store.saveGuard(wallet, g);
-  store.log({ wallet, position_id: null, kind: "guard", action: "saved", title: g.shadowPct ? `Guard saved (shadow price ${g.shadowPct > 0 ? "+" : ""}${g.shadowPct}%)` : "Guard settings saved", data: { guard: g } });
+  store.log({ wallet, position_id: null, kind: "guard", action: "saved", title: g.shadowPct ? `Guard saved (shadow price ${g.shadowPct > 0 ? "+" : ""}${g.shadowPct}%)` : "Guard settings saved", data: { guard: g.confidential ? { ...g, evmAddress: null } : g } });
   return { guard: g };
 });

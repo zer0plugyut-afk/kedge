@@ -21,6 +21,8 @@ export type Guard = {
   evmAddress: string | null;
   /** Cap the user approved, in USDC. On-chain allowance is the source of truth for what's left. */
   evmAllowanceCap: number;
+  /** Confidential mode: Tidepool quotes use confidentiality "basic", so no public tx links the funding EVM wallet to the Solana payout. Default off (public). */
+  confidential: boolean;
 };
 export type TxRef = { label: string; url: string; hash: string };
 export type Step = { label: string; state: "wait" | "now" | "done" | "fail"; detail?: string; txs?: TxRef[] };
@@ -59,7 +61,7 @@ export type Position = {
   close_reason: string | null;
   live: { at: number; price: number; shadowPct: number; decision: Decision; inputs: Inputs; assessment: Assessment } | null;
 };
-export type TopUp = { id: number; wallet: string; position_id: number | null; amount: number; status: "running" | "done" | "failed"; steps: Step[]; started_at: number; finished_at: number | null };
+export type TopUp = { id: number; wallet: string; position_id: number | null; amount: number; status: "running" | "done" | "failed"; steps: Step[]; started_at: number; finished_at: number | null; confidential?: number | boolean };
 export type Account = {
   wallet: string;
   keeper: string;
