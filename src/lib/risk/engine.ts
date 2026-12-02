@@ -124,12 +124,14 @@ export type Guard = {
   sourceChain: SourceChainId;
   /** Shadow price: shift the CoinGecko price by this percent before deciding (0 = off). Clearly labelled in the UI. */
   shadowPct: number;
-  fundingSource: "wallet" | "reserve";
+  fundingSource: "wallet" | "reserve" | "solana";
   fallbackToReserve: boolean;
   evmAddress: string | null;
   evmAllowanceCap: number;
   /** Confidential mode: Tidepool quotes use confidentiality "basic", so no public tx links the funding EVM wallet to the Solana payout. Default off (public). */
   confidential: boolean;
+  /** "solana" funding: the dUSDT allowance (SPL Approve) the user gave the keeper. The on-chain delegated amount is the source of truth. */
+  solanaCap: number;
 };
 
 export const DEFAULT_GUARD: Guard = {
@@ -149,6 +151,7 @@ export const DEFAULT_GUARD: Guard = {
   evmAddress: null,
   evmAllowanceCap: 50,
   confidential: false,
+  solanaCap: 50,
 };
 
 /** Smallest top-up (USD) that lifts health to `target`, or null if no amount up to `cap` can. */

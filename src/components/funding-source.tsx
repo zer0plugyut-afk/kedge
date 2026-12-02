@@ -15,13 +15,15 @@ import { Field, inputCls } from "./ui/extra";
 import { Button, StatusNote, Switch } from "./ui/ui";
 
 export type FundingDraft = {
-  fundingSource: "wallet" | "reserve";
+  fundingSource: "wallet" | "reserve" | "solana";
   fallbackToReserve: boolean;
   sourceChain: SourceChainId;
   evmAddress: string | null;
   evmAllowanceCap: number;
   /** Confidential mode for Tidepool top-ups. Default off (public). */
   confidential: boolean;
+  /** dUSDT allowance for "Your Solana wallet" funding (SPL Approve to the keeper). */
+  solanaCap: number;
 };
 
 export function FundingSourceFields({
@@ -42,7 +44,8 @@ export function FundingSourceFields({
 }) {
   const walletMode = value.fundingSource === "wallet";
   const evmChain: LiveEvmSourceId = isLiveEvmSourceChain(value.sourceChain) ? value.sourceChain : DEFAULT_WALLET_CHAIN;
-  const setMode = (fundingSource: "wallet" | "reserve") => {
+  const solanaMode = value.fundingSource === "solana";
+  const setMode = (fundingSource: "wallet" | "reserve" | "solana") => {
     if (fundingSource === "wallet" && !isLiveEvmSourceChain(value.sourceChain)) {
       onChange({ ...value, fundingSource, sourceChain: DEFAULT_WALLET_CHAIN });
     } else onChange({ ...value, fundingSource });
@@ -72,10 +75,10 @@ export function FundingSourceFields({
           </p>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <ModeTile
-          title="My wallet"
-          note="Primary. One capped approval."
+          title="Your EVM wallet"
+          note="One capped USDC approval, bridged by Tidepool."
           on={walletMode}
           disabled={disabled}
           onClick={() => setMode("wallet")}
@@ -83,18 +86,33 @@ export function FundingSourceFields({
         <ModeTile
           title="Shared testnet reserve"
           note="Demo / testnet fallback only."
-          on={!walletMode}
+          on={value.fundingSource === "reserve"}
           disabled={disabled}
           onClick={() => setMode("reserve")}
         />
+        <ModeTile
+          title="Your Solana wallet"
+          note="One capped dUSDT approval. Straight into Velocity."
+          on={solanaMode}
+          disabled={disabled}
+          onClick={() => setMode("solana")}
+        />
       </div>
-      <SourceChainPicker
-        value={walletMode ? evmChain : value.sourceChain}
-        onChange={(sourceChain) => onChange({ ...value, sourceChain })}
-        disabled={disabled}
-        evmOnly={walletMode}
-      />
-      <ConfidentialToggle checked={value.confidential} disabled={disabled} onChange={(confidential) => onChange({ ...value, confidential })} />
+      {solanaMode ? (
+        <Field label="Solana allowance cap (dUSDT)" hint="An SPL Token Approve makes the keeper a capped delegate of your dUSDT account. It can only deposit into your Velocity account, within your per-top-up and daily caps. Revoke any time.">
+          <input className={inputCls} inputMode="decimal" disabled={disabled} value={String(value.solanaCap)} onChange={(e) => onChange({ ...value, solanaCap: Number(e.target.value) || 0 })} />
+        </Field>
+      ) : (
+        <>
+          <SourceChainPicker
+            value={walletMode ? evmChain : value.sourceChain}
+            onChange={(sourceChain) => onChange({ ...value, sourceChain })}
+            disabled={disabled}
+            evmOnly={walletMode}
+          />
+          <ConfidentialToggle checked={value.confidential} disabled={disabled} onChange={(confidential) => onChange({ ...value, confidential })} />
+        </>
+      )}
       {section === "all" && walletMode && evm}
     </div>
   );

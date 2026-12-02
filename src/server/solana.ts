@@ -1,6 +1,6 @@
 import "server-only";
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction, type TransactionInstruction } from "@solana/web3.js";
-import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { createApproveCheckedInstruction, createAssociatedTokenAccountIdempotentInstruction, createRevokeInstruction, getAccount, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { ASSETS, VELOCITY, config } from "./config";
 
 /** Solana devnet access. Only the server holds the RPC URL; the browser goes through Kedge's API. */
@@ -71,4 +71,28 @@ export async function drip(owner: PublicKey, wantSol: boolean): Promise<{ sig: s
   if (topSol > 0) ixs.push(SystemProgram.transfer({ fromPubkey: keeper.publicKey, toPubkey: owner, lamports: topSol }));
   const sig = await sendAndConfirm(await buildV0(keeper.publicKey, ixs, 120_000), [keeper]);
   return { sig, sol: topSol / LAMPORTS_PER_SOL, dusdt: 1000 };
+}
+
+/**
+ * "Your Solana wallet" funding: an SPL Token Approve makes the keeper a capped delegate of the user's dUSDT account.
+ * cap = null builds the SPL Revoke instead. Unsigned; the user's wallet signs and pays the fee.
+ */
+export async function buildAllowanceTx(owner: PublicKey, keeper: PublicKey, capUsd: number | null): Promise<VersionedTransaction> {
+  const ata = dusdtAta(owner);
+  const ix = capUsd == null
+    ? createRevokeInstruction(ata, owner)
+    : createApproveCheckedInstruction(ata, MINT, keeper, owner, BigInt(Math.round(capUsd * 10 ** ASSETS.solDusdt.decimals)), ASSETS.solDusdt.decimals);
+  return buildV0(owner, [ix], 100_000);
+}
+
+/** dUSDT the keeper may pull from this user's Solana wallet right now: min(delegated allowance, balance). 0 if the keeper isn't the delegate. */
+export async function solanaAllowance(owner: PublicKey, keeper: PublicKey): Promise<{ allowance: number; balance: number }> {
+  try {
+    const a = await getAccount(connection(), dusdtAta(owner), "confirmed");
+    const d = 10 ** ASSETS.solDusdt.decimals;
+    const allowance = a.delegate?.equals(keeper) ? Number(a.delegatedAmount) / d : 0;
+    return { allowance, balance: Number(a.amount) / d };
+  } catch {
+    return { allowance: 0, balance: 0 };
+  }
 }

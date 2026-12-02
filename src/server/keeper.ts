@@ -5,6 +5,8 @@ import { decide, type Assessment, type Decision, type Position } from "@/lib/ris
 import { funding, marketSignals, type MarketSignals } from "./signals";
 import { store, type PositionRow } from "./store";
 import { busy, runTopUp, treasury, walletPullAvailable } from "./topup";
+import { solanaAllowance } from "./solana";
+import { PublicKey } from "@solana/web3.js";
 import { readAccounts, type VelocityAccount } from "./velocity";
 import { shared } from "./global";
 
@@ -108,8 +110,11 @@ async function cycle() {
     const spent = store.spent24h(p.wallet);
     const sourceReserve = state.reserves[guard.sourceChain] ?? (guard.sourceChain === "near-testnet" ? state.reserve ?? 0 : 0) ?? 0;
     const walletAvail = await walletPullAvailable(p.wallet);
+    const solAvail = guard.fundingSource === "solana" ? await solanaAllowance(new PublicKey(p.wallet), config.keeper().publicKey).then((a) => Math.min(a.allowance, a.balance)) : 0;
     const reserve =
-      guard.fundingSource === "wallet"
+      guard.fundingSource === "solana"
+        ? solAvail
+        : guard.fundingSource === "wallet"
         ? (guard.fallbackToReserve ? Math.max(walletAvail, sourceReserve ?? 0) : walletAvail)
         : (sourceReserve ?? 0);
     let d = decide(toPosition(p, s.mmr), { price, sigma: s.sigma, liquidity: s.liquidity, fundingPerDay: inputs.fundingPerDay }, guard, {
@@ -149,7 +154,9 @@ export async function topUp(p: PositionRow, d: Decision) {
     kind: "topup",
     action: r.ok ? "done" : "failed",
     title: r.ok
-      ? r.payer === "wallet"
+      ? r.payer === "solana"
+        ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from your Solana wallet`
+        : r.payer === "wallet"
         ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from your ${r.sourceChain} wallet`
         : r.payer === "reserve-fallback"
           ? `Topped up ${r.deposited.toFixed(2)} dUSDT on ${p.market} from the ${r.sourceChain} shared testnet reserve (demo/testnet fallback)`

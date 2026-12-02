@@ -6,7 +6,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/components/venue-mark";
 import { PROOFS, VELOCITY_PROGRAM, DEMO_VELOCITY_USER } from "@/lib/proofs";
 
-export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: Velocity and Phoenix, your account, delegate access, multi-chain top-ups, how the keeper decides, receipts, and what's simulated." };
+export const metadata: Metadata = { title: "Docs · Kedge", description: "How Kedge works: Velocity and Phoenix, your account, delegate access, funding from your EVM or Solana wallet, confidential mode, multi-chain top-ups, how the keeper decides, receipts, and what's simulated." };
 
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 const SECTIONS: { id: string; title: string; icon: IconName }[] = [
@@ -138,7 +138,7 @@ export default function Docs() {
         </Section>
 
         <Section id="allowance" title="Your funds, your wallet, one capped signature" icon="lock">
-          <p>The primary path is a one-time capped ERC-20 <Mono>approve</Mono> from your own EVM wallet (any injected wallet — MetaMask, Rabby, Coinbase Wallet, Brave and others) on Ethereum, Base or Arbitrum Sepolia. You choose the cap and the daily limit. While you are away, the keeper may only <Mono>transferFrom</Mono> up to that cap and your daily limit, then Tidepool delivers dUSDT into <b>that user's</b> Velocity account. Revoke at any time with <Mono>approve(0)</Mono>. The keeper can never withdraw from Velocity. A top-up is also capped per pull (≤ 50) and per rolling 24 hours (≤ 200), and a cooldown stops repeat pulls on the same move.</p>
+          <p>The primary path is a one-time capped ERC-20 <Mono>approve</Mono> from your own EVM wallet (any injected wallet — MetaMask, Rabby, Coinbase Wallet, Brave and others) on Ethereum, Base or Arbitrum Sepolia. You choose the cap and the daily limit. While you are away, the keeper may only <Mono>transferFrom</Mono> up to that cap and your daily limit, then Tidepool delivers dUSDT into <b>that user's</b> Velocity account. Revoke at any time with <Mono>approve(0)</Mono>. Or pick <b>Your Solana wallet</b>: one SPL Token <Mono>Approve</Mono> makes the keeper a capped delegate of your dUSDT account, and each top-up moves dUSDT from your wallet straight into your Velocity collateral in one transaction, with no bridge. Revoke it with an SPL <Mono>Revoke</Mono>. The keeper can never withdraw from Velocity. A top-up is also capped per pull (≤ 50) and per rolling 24 hours (≤ 200), and a cooldown stops repeat pulls on the same move.</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Box title="This testnet build" icon="shield">
               Per-user funds, one signature, capped and revocable. Remaining allowance is read on-chain. If your allowance or balance is too low, the default is to use the <b>shared testnet reserve</b> as a clearly labelled demo/testnet fallback (you can turn that off). The public demo account uses the shared reserve.

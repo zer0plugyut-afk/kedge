@@ -5,7 +5,7 @@ import { ASSETS, config } from "./config";
 import { evmAccountState, evmReserveAddress, evmGasEth, evmUsdcBalance, payEvmDeposit, transferFromUser } from "./evm";
 import { isLiveEvmSourceChain } from "@/lib/chains";
 import { nearTxUrl, payDeposit, reserveUsdc } from "./near";
-import { balances, solTxUrl } from "./solana";
+import { balances, dusdtAta, solanaAllowance, solTxUrl } from "./solana";
 import { store, type Step } from "./store";
 import * as tidepool from "./tidepool";
 import { delegateDeposit } from "./velocity";
@@ -22,10 +22,38 @@ import { shared } from "./global";
 const queue = shared("topups", () => ({ chain: Promise.resolve() as Promise<unknown> }));
 export const busy = shared("topup-busy", () => ({ now: false }));
 
-export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; payer: Payer["kind"] | "reserve-fallback"; confidential: boolean; steps: Step[] };
+export type TopUpResult = { id: number; deposited: number; ok: boolean; sourceChain: SourceChainId; payer: Payer["kind"] | "reserve-fallback" | "solana"; confidential: boolean; steps: Step[] };
+
+/** "Your Solana wallet": the keeper pulls dUSDT through its SPL allowance straight into the user's Velocity deposit. No Tidepool hop. */
+async function executeSolana(owner: string, positionId: number | null, usd: number, onStep?: (steps: Step[]) => void): Promise<TopUpResult> {
+  busy.now = true;
+  const steps: Step[] = [{ label: "Deposit dUSDT from your Solana wallet into Velocity (capped SPL allowance)", state: "now" }];
+  const id = store.startTopUp(owner, positionId, usd, steps);
+  const base = { id, sourceChain: "solana-devnet" as SourceChainId, payer: "solana" as const, confidential: false };
+  try {
+    const keeper = config.keeper();
+    const user = new PublicKey(owner);
+    const { allowance, balance } = await solanaAllowance(user, keeper.publicKey);
+    const amount = Math.floor(Math.min(usd, allowance, balance) * 1e6) / 1e6;
+    if (amount < usd - 1e-6) throw new Error(`Solana wallet allowance or balance too low: ${Math.min(allowance, balance).toFixed(2)} dUSDT available, ${usd.toFixed(2)} needed`);
+    const sig = await delegateDeposit(keeper, user, amount, dusdtAta(user));
+    if (positionId !== null) store.addMargin(positionId, amount);
+    steps[0] = { ...steps[0], state: "done", detail: `${amount.toFixed(4)} dUSDT moved from your Solana wallet into your Velocity collateral`, txs: [{ label: "Velocity deposit", url: solTxUrl(sig), hash: sig }] };
+    store.updateTopUp(id, steps, "done");
+    onStep?.(steps);
+    return { ...base, deposited: amount, ok: true, steps };
+  } catch (e) {
+    steps[0] = { ...steps[0], state: "fail", detail: (e as Error).message.slice(0, 220) };
+    store.updateTopUp(id, steps, "failed");
+    onStep?.(steps);
+    return { ...base, deposited: 0, ok: false, steps };
+  } finally {
+    busy.now = false;
+  }
+}
 
 export function runTopUp(owner: string, positionId: number | null, usd: number, onStep?: (steps: Step[]) => void, sourceChain?: SourceChainId): Promise<TopUpResult> {
-  const next = queue.chain.then(() => execute(owner, positionId, usd, onStep, sourceChain));
+  const next = queue.chain.then(() => (store.guard(owner).fundingSource === "solana" ? executeSolana(owner, positionId, usd, onStep) : execute(owner, positionId, usd, onStep, sourceChain)));
   queue.chain = next.catch(() => undefined);
   return next;
 }

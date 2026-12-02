@@ -35,6 +35,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     evmAddress: null,
     evmAllowanceCap: 50,
     confidential: false,
+    solanaCap: 50,
   });
   useEffect(() => {
     const saved = acct.data?.guard;
@@ -46,6 +47,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
       evmAddress: saved.evmAddress ?? null,
       evmAllowanceCap: saved.evmAllowanceCap || 50,
       confidential: saved.confidential === true,
+      solanaCap: saved.solanaCap || 50,
     });
   }, [acct.data?.guard]);
   const close = (o: boolean) => {
@@ -65,6 +67,7 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     evmAddress: funding.evmAddress,
     evmAllowanceCap: funding.evmAllowanceCap,
     confidential: funding.confidential,
+    solanaCap: funding.solanaCap,
   };
   const exists = !!acct.data?.velocity.exists;
   const d = Number(deposit);
@@ -195,6 +198,16 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
           return { detail: <TxLinks txs={[{ label: "Solana tx", url: r.url, hash: r.sig }]} /> } as Partial<Ctx>;
         },
       });
+    if (guard.fundingSource === "solana") {
+      out.push({
+        label: `Approve Kedge to deposit up to ${guard.solanaCap} dUSDT from your Solana wallet`,
+        hint: "One SPL Token Approve in your Solana wallet. Capped and revocable; the keeper can only deposit into your Velocity account.",
+        run: async () => {
+          const r = await signAndSend("allowance", () => api("/api/tx/allowance", { body: { wallet, cap: guard.solanaCap } }));
+          return { detail: <TxLinks txs={[{ label: "SPL Approve", url: r.url, hash: r.sig }]} /> } as Partial<Ctx>;
+        },
+      });
+    }
     if (guard.fundingSource === "wallet") {
       out.push({
         label: `Approve Kedge to pull up to ${guard.evmAllowanceCap} USDC from your wallet`,
@@ -241,7 +254,7 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
         <div><dt className="text-muted">Daily cap</dt><dd className="tabular-nums">{guard.dailyCap}</dd></div>
         <div className="min-w-0">
           <dt className="text-muted">Funding</dt>
-          <dd className="truncate">{guard.fundingSource === "wallet" ? `Your ${chain?.short ?? "EVM"} wallet` : "Shared reserve"}{guard.confidential ? " · confidential" : ""}</dd>
+          <dd className="truncate">{guard.fundingSource === "wallet" ? `Your ${chain?.short ?? "EVM"} wallet` : guard.fundingSource === "solana" ? "Your Solana wallet" : "Shared reserve"}{guard.confidential ? " · confidential" : ""}</dd>
         </div>
       </dl>
       <ul className="space-y-1.5 text-[12.5px] leading-[18px] text-muted">

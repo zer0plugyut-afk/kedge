@@ -19,7 +19,7 @@ export function useKedgeWallet() {
   const wallet = publicKey?.toBase58() ?? null;
 
   const signAndSend = useCallback(
-    async (kind: "setup" | "delegate" | "revoke" | "deposit", build: () => Promise<{ tx: string }>) => {
+    async (kind: "setup" | "delegate" | "revoke" | "deposit" | "allowance" | "allowance-revoke", build: () => Promise<{ tx: string }>) => {
       if (!wallet || !signTransaction) throw new Error("Connect a wallet that can sign transactions");
       const { tx } = await build();
       const signed = await signTransaction(VersionedTransaction.deserialize(b64ToBytes(tx)));

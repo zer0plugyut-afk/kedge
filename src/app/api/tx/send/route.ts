@@ -5,7 +5,7 @@ import { store } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-const TITLES = { setup: "Velocity account created, funded and guarded", delegate: "Kedge keeper set as delegate", revoke: "Delegate removed: Kedge can no longer deposit", deposit: "Deposited dUSDT into Velocity" } as const;
+const TITLES = { setup: "Velocity account created, funded and guarded", delegate: "Kedge keeper set as delegate", revoke: "Delegate removed: Kedge can no longer deposit", deposit: "Deposited dUSDT into Velocity", allowance: "Solana wallet allowance approved for the keeper", "allowance-revoke": "Solana wallet allowance revoked" } as const;
 
 /** Relays a wallet-signed transaction to Solana devnet, so the browser never needs an RPC URL. */
 export const POST = route(async (req: Request) => {

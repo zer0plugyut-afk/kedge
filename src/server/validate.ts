@@ -25,11 +25,12 @@ export function parseGuard(raw: unknown): Guard {
     cooldownMin: num(g.cooldownMin ?? DEFAULT_GUARD.cooldownMin, 1, 1440, "Cooldown"),
     sourceChain: isLiveSourceChain(g.sourceChain) ? g.sourceChain : DEFAULT_SOURCE_CHAIN,
     shadowPct: num(g.shadowPct ?? 0, -30, 30, "Shadow price shift"),
-    fundingSource: g.fundingSource === "reserve" ? "reserve" : "wallet",
+    fundingSource: g.fundingSource === "reserve" ? "reserve" : g.fundingSource === "solana" ? "solana" : "wallet",
     fallbackToReserve: g.fallbackToReserve === false ? false : true,
     evmAddress: parseEvmAddress(g.evmAddress),
     evmAllowanceCap: num(g.evmAllowanceCap ?? DEFAULT_GUARD.evmAllowanceCap, 0, 1000, "EVM allowance cap"),
     confidential: g.confidential === true,
+    solanaCap: num(g.solanaCap ?? DEFAULT_GUARD.solanaCap, 1, 1000, "Solana allowance cap"),
   };
   if (out.triggerHealth >= out.targetHealth) throw new HttpError(400, "Target health must be above the trigger");
   if (out.warnHealth < out.triggerHealth) throw new HttpError(400, "Warn health must be at or above the trigger");

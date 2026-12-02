@@ -146,11 +146,12 @@ export async function buildDepositTx(owner: PublicKey, usd: number, mintFirst: b
  * The keeper's one write: deposit dUSDT from its own token account into `owner`'s Velocity account, as that account's
  * delegate. The program lets a delegate deposit but refuses withdrawals (see Docs → Delegate access).
  */
-export async function delegateDeposit(keeper: Keypair, owner: PublicKey, usd: number): Promise<string> {
+/** Deposit as delegate. `from` defaults to the keeper's dUSDT account; pass the user's account to pull through the keeper's SPL allowance. */
+export async function delegateDeposit(keeper: Keypair, owner: PublicKey, usd: number, from?: PublicKey): Promise<string> {
   const c = client(new Wallet(keeper), owner);
   await c.subscribe();
   try {
-    const ix = await c.getDepositInstruction(base(usd), 0, dusdtAta(keeper.publicKey), 0, false, true);
+    const ix = await c.getDepositInstruction(base(usd), 0, from ?? dusdtAta(keeper.publicKey), 0, false, true);
     return await sendAndConfirm(await buildV0(keeper.publicKey, [ix]), [keeper]);
   } finally {
     await c.unsubscribe();

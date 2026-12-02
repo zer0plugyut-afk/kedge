@@ -14,7 +14,7 @@ export type Guard = {
   sourceChain: SourceChainId;
   shadowPct: number;
   /** Primary path: pull from the user's approved EVM wallet. "reserve" is the labelled testnet/demo fallback. */
-  fundingSource: "wallet" | "reserve";
+  fundingSource: "wallet" | "reserve" | "solana";
   /** If the user's allowance or balance is too low, use the shared testnet reserve. Default true. */
   fallbackToReserve: boolean;
   /** User's EVM address, required when fundingSource is "wallet". */
@@ -23,6 +23,8 @@ export type Guard = {
   evmAllowanceCap: number;
   /** Confidential mode: Tidepool quotes use confidentiality "basic", so no public tx links the funding EVM wallet to the Solana payout. Default off (public). */
   confidential: boolean;
+  /** "solana" funding: the dUSDT allowance (SPL Approve) the user gave the keeper. The on-chain delegated amount is the source of truth. */
+  solanaCap: number;
 };
 export type TxRef = { label: string; url: string; hash: string };
 export type Step = { label: string; state: "wait" | "now" | "done" | "fail"; detail?: string; txs?: TxRef[] };

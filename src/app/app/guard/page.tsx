@@ -67,6 +67,7 @@ export default function GuardPage() {
 function SourceNote({ a, status }: { a?: Account; status?: Status }) {
   const t = status?.treasury;
   const g = a?.guard;
+  if (g?.fundingSource === "solana") return <span>Your Solana wallet: capped dUSDT allowance (up to {g.solanaCap}) straight into Velocity</span>;
   if (g?.fundingSource === "wallet" && g.evmAddress) {
     return (
       <span>
@@ -113,7 +114,7 @@ const FIELDS: { k: keyof Guard; label: string; hint: string; scale?: number }[] 
 
 function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
   const qc = useQueryClient();
-  const { signAction } = useKedgeWallet();
+  const { wallet, signAction, signAndSend } = useKedgeWallet();
   const [v, setV] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState(a.guard.enabled);
   const [shadow, setShadow] = useState(String(a.guard.shadowPct));
@@ -124,6 +125,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
     evmAddress: a.guard.evmAddress ?? null,
     evmAllowanceCap: a.guard.evmAllowanceCap || 50,
     confidential: a.guard.confidential === true,
+    solanaCap: a.guard.solanaCap || 50,
   });
   useEffect(() => {
     setV(Object.fromEntries(FIELDS.map((f) => [f.k, String(Number(a.guard[f.k]) * (f.scale ?? 1))])));
@@ -136,6 +138,7 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
       evmAddress: a.guard.evmAddress ?? null,
       evmAllowanceCap: a.guard.evmAllowanceCap || 50,
       confidential: a.guard.confidential === true,
+      solanaCap: a.guard.solanaCap || 50,
     });
   }, [a.guard]);
   const guard = useMemo<Guard>(() => ({
@@ -149,8 +152,9 @@ function GuardForm({ a, readOnly }: { a: Account; readOnly: boolean }) {
     evmAddress: funding.evmAddress,
     evmAllowanceCap: funding.evmAllowanceCap,
     confidential: funding.confidential,
+    solanaCap: funding.solanaCap,
   }), [a.guard, v, enabled, shadow, funding]);
-  const steps = useMemo<Step<object>[]>(() => [{ label: "Sign the new limits (free message)", run: async () => { const { saved: _s, ...g } = guard as Guard & { saved?: boolean }; await signAction("save-guard", g, "/api/guard"); await qc.invalidateQueries({ queryKey: ["account"] }); } }], [guard, signAction, qc]);
+  const steps = useMemo<Step<object>[]>(() => [...(guard.fundingSource === "solana" && (a.guard.fundingSource !== "solana" || a.guard.solanaCap !== guard.solanaCap) ? [{ label: `Approve up to ${guard.solanaCap} dUSDT from your Solana wallet (SPL Approve)`, run: async () => { await signAndSend("allowance", () => api("/api/tx/allowance", { body: { wallet, cap: guard.solanaCap } })); } }] : []), { label: "Sign the new limits (free message)", run: async () => { const { saved: _s, ...g } = guard as Guard & { saved?: boolean }; await signAction("save-guard", g, "/api/guard"); await qc.invalidateQueries({ queryKey: ["account"] }); } }], [guard, signAction, signAndSend, wallet, a.guard, qc]);
   const flow = useFlow(steps, () => ({}));
   return (
     <div className="space-y-4">
@@ -194,9 +198,10 @@ function AccessCard({ a }: { a: Account }) {
   const steps = useMemo<Step<object>[]>(
     () =>
       modal === "revoke"
-        ? [{ label: "Remove Kedge as delegate", hint: "One transaction in your wallet", run: async () => { const r = await signAndSend("revoke", () => api("/api/tx/delegate", { body: { wallet, revoke: true } })); await qc.invalidateQueries({ queryKey: ["account"] }); return { detail: <TxLinks txs={[{ label: "Solana tx", url: r.url, hash: r.sig }]} /> }; } }]
+        ? [{ label: "Remove Kedge as delegate", hint: "One transaction in your wallet", run: async () => { const r = await signAndSend("revoke", () => api("/api/tx/delegate", { body: { wallet, revoke: true } })); await qc.invalidateQueries({ queryKey: ["account"] }); return { detail: <TxLinks txs={[{ label: "Solana tx", url: r.url, hash: r.sig }]} /> }; } },
+          ...(a.guard.fundingSource === "solana" ? [{ label: "Revoke the Solana wallet allowance (SPL Revoke)", hint: "One transaction in your wallet", run: async () => { const r = await signAndSend("allowance-revoke", () => api("/api/tx/allowance", { body: { wallet, revoke: true } })); return { detail: <TxLinks txs={[{ label: "SPL Revoke", url: r.url, hash: r.sig }]} /> }; } }] : [])]
         : [{ label: `Deposit ${amount} dUSDT`, hint: "Mints from the devnet faucet first if your wallet is short", run: async () => { const r = await signAndSend("deposit", () => api("/api/tx/deposit", { body: { wallet, amount: Number(amount) } })); await qc.invalidateQueries({ queryKey: ["account"] }); return { detail: <TxLinks txs={[{ label: "Solana tx", url: r.url, hash: r.sig }]} /> }; } }],
-    [modal, amount, wallet, signAndSend, qc],
+    [modal, amount, wallet, signAndSend, qc, a.guard.fundingSource],
   );
   const flow = useFlow(steps, () => ({}));
   const close = () => { setModal(null); flow.reset(); };

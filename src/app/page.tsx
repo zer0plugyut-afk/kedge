@@ -105,7 +105,7 @@ export default function Landing() {
             {([
               { icon: "pulse" as const, title: "CoinGecko signals", body: "Aggregate price versus each Orca, Meteora and Raydium pool, depth, 15-minute trade flow, OHLC-history volatility and Phoenix funding — all of it feeds decide()." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
-              { icon: "bridge" as const, title: "Your funds, one capped signature", body: <>Approve a cap in your EVM wallet once. While you are away the keeper can only pull up to that cap and your daily limit, through <TidepoolLink />, into your Velocity account. It can never withdraw. The shared testnet reserve is a labelled demo fallback.</> },
+              { icon: "bridge" as const, title: "Your funds, one capped signature", body: <>Approve a cap once, in your EVM wallet (bridged through <TidepoolLink />, with an optional confidential mode that hides which wallet paid) or in your Solana wallet (dUSDT straight into Velocity). While you are away the keeper can only pull up to that cap and your daily limit, into your Velocity account. It can never withdraw. The shared testnet reserve is a labelled demo fallback.</> },
               { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
             ]).map(({ icon, title, body }, i) => (
               <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">
