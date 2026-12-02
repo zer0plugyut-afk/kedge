@@ -82,7 +82,7 @@ export default function Docs() {
             <p>Two program addresses per user, with no private key: the <b>guard</b> (<Mono>["guard", user]</Mono>) stores you, the keeper, whether it is enabled, the per-top-up cap, the daily cap and today&apos;s spend. The <b>authority</b> (<Mono>["authority", user]</Mono>) is the Phoenix trader wallet. It owns the Phoenix trader account, the USDC guard vault and the Phoenix collateral account, and only the program can sign for it.</p>
             <p className="mt-2">Who signs what: <Mono>init</Mono>, <Mono>user_withdraw</Mono>, <Mono>set_limits</Mono>, <Mono>set_keeper</Mono> and <Mono>close</Mono> are yours. <Mono>keeper_deposit</Mono> is the named keeper&apos;s, only while enabled. Caps are enforced on chain: over the per-top-up cap fails (6002), over the daily cap fails (6003), and the day resets at 00:00 UTC. Revoke with <Mono>set_keeper(…, false)</Mono>. Exit: revoke, <Mono>user_withdraw</Mono> everything to your own USDC account, then <Mono>close</Mono>.</p>
           </Box>
-          <Note>Proven in the repo's LiteSVM tests (<Mono>cargo test</Mono> in <Mono>programs/kedge-phoenix-guard</Mono>), against Phoenix, Ember and Hawkeye programs fetched from mainnet. Covered: top-ups within caps, the per-top-up and daily caps, the daily reset, the keeper unable to withdraw, trade or change settings, user-only withdrawals to the user's own account, revoke, and close. Future venues: Jupiter Perps is not supported, because add-collateral is an owner-signed request and its program defines a &quot;CPI not allowed&quot; error.</Note>
+          <Note>Proven in the repo's LiteSVM tests (<Mono>cargo test</Mono> in <Mono>programs/kedge-phoenix-guard</Mono>), against Phoenix, Ember and Hawkeye programs fetched from mainnet. Covered: top-ups within caps, the per-top-up and daily caps, the daily reset, the keeper unable to withdraw, trade or change settings, user-only withdrawals to the user's own account, revoke, and close.</Note>
         </Section>
 
         <Section id="keeper-users" title="One keeper, every user" icon="robot">
@@ -103,7 +103,7 @@ export default function Docs() {
               <PhoenixLink>Phoenix</PhoenixLink> is a Solana perp DEX by Ellipsis Labs (<a href="https://www.phoenix.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>, <PhoenixLink>docs</PhoenixLink>). It is mainnet-only, so Kedge watches trader margin and CoinGecko-priced markets and does not sign or move funds.
             </Box>
           </div>
-          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against) and Jupiter Perps (owner-signed add-collateral requests, see <a href="#on-mainnet" className="underline decoration-ink/25 underline-offset-[3px]">On mainnet</a>). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
+          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">The in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
         </Section>
 
         <Section id="account" title="Your Velocity account" icon="wallet">

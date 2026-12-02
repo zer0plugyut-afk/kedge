@@ -9,7 +9,7 @@ import { Button, Empty, StatusNote } from "@/components/ui/ui";
 import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { PhoenixLink, PhoenixMark, VelocityLink, VelocityMark } from "@/components/venue-mark";
 import { api } from "@/lib/api";
-import { pct, price, usd } from "@/lib/format";
+import { pct, price, riskLabel, usd } from "@/lib/format";
 import { useKedgeWallet } from "@/lib/solana-client";
 
 type Sample = { venue: string; wallet: string; note: string };
@@ -105,8 +105,8 @@ export default function MainnetPage() {
             <Stat label="Dry-run decisions" value={String(q.data.decisions.length)} />
           </div>
 
-          {q.data.phoenix.accounts.map((a) => (
-            <SectionCard key={`phx-${a.subaccount}`} title={<span className="flex items-center gap-2"><PhoenixMark /> Phoenix subaccount {a.subaccount} <Pill tone={a.riskState === "healthy" ? "up" : "warn"}>{a.riskState}</Pill></span>} actions={<Addr value={a.authority} href={`https://solscan.io/account/${a.authority}`} />}>
+          {q.data.phoenix.accounts.filter((a) => a.positions.length > 0).map((a) => (
+            <SectionCard key={`phx-${a.subaccount}`} title={<span className="flex items-center gap-2"><PhoenixMark /> Phoenix subaccount {a.subaccount} <Pill tone={a.riskState === "healthy" ? "up" : "warn"}>{riskLabel(a.riskState)}</Pill></span>} actions={<Addr value={a.authority} href={`https://solscan.io/account/${a.authority}`} />}>
               <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <Stat label="Equity" value={usd(a.equity)} />
                 <Stat label="Maintenance" value={usd(a.maintenance)} />
@@ -126,7 +126,7 @@ export default function MainnetPage() {
               </ul>
             </SectionCard>
           ))}
-          {q.data.phoenix.ok && q.data.phoenix.accounts.length === 0 && <div className="panel rounded-[24px] p-5"><Empty title="No Phoenix account" text="This address has no Phoenix trader state on mainnet." /></div>}
+          {q.data.phoenix.ok && !q.data.phoenix.accounts.some((a) => a.positions.length > 0) && <div className="panel rounded-[24px] p-5"><Empty title="No open positions on this account." text="Paste another Phoenix trader address to watch it." /></div>}
           {q.data.phoenix.error && <StatusNote tone="err">Phoenix: {q.data.phoenix.error}</StatusNote>}
 
           {q.data.velocity.accounts.map((a) => (

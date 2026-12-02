@@ -100,12 +100,6 @@ Phoenix records the authority PDA as the trader account's owner and **your walle
 
 **Exit.** Revoke the keeper, call `user_withdraw` for the full balance, then `close`. The Phoenix trader account stays with the authority PDA, so `init` can reopen it later.
 
-**Future venues.**
-
-| Venue | Status | Why |
-| --- | --- | --- |
-| [Jupiter Perps](https://dev.jup.ag/docs/perps) | Not supported | Add-collateral is an owner-signed request that Jupiter's keepers execute, and the IDL defines a `CPINotAllowed` error, so a program-owned guard can't top it up. |
-
 ## Hackathon
 
 Built for **Superteam × CoinGecko "Long Tail" — Trading & Financial Markets with CoinGecko Data** (1–15 Dec 2026).
@@ -164,9 +158,8 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 | --- | --- | --- |
 | **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | Trading venue and **hands-free guard on Solana devnet**. Account creation, faucet dUSDT, deposit-only delegate, real margin deposits. | A Solana perp DEX, forked from Drift. This is where Kedge executes. Devnet oracle is stale, so positions are paper; deposits are real. |
 | **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Read-only** watch of mainnet trader margin and CoinGecko-priced markets. The mainnet guard program is in the repo, tested on LiteSVM, and not deployed. | A Solana perp DEX by Ellipsis Labs. Mainnet only. The app signs nothing and moves nothing on Phoenix. See [On mainnet](#on-mainnet). |
-| [Jupiter Perps](https://dev.jup.ag/docs/perps) | Not supported | Add-collateral is an owner-signed request, and its program defines `CPINotAllowed`. |
 
-Drift is paused after the 1 Apr 2026 exploit; Velocity is the fork Kedge uses. Velocity and Phoenix mainnet fills are not sent: this build stays on testnet / paper, with no mainnet spend.
+This build stays on testnet and paper positions, with no mainnet spend.
 
 ## Code structure
 

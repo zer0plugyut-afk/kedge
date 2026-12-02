@@ -41,3 +41,11 @@ export const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const solTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 export const solAddr = (a: string) => `https://explorer.solana.com/address/${a}?cluster=devnet`;
 export const nearAddr = (a: string) => `https://testnet.nearblocks.io/address/${a}`;
+
+/** Plain words for Phoenix risk states (the API returns camelCase codes such as `zeroCollateralNoPositions`). */
+const RISK_WORDS: Record<string, string> = { healthy: "Healthy", zeroCollateralNoPositions: "No positions", unhealthy: "At risk", liquidatable: "Can be liquidated", bankrupt: "Bankrupt" };
+export function riskLabel(state: string): string {
+  if (RISK_WORDS[state]) return RISK_WORDS[state];
+  const words = state.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : "Unknown";
+}

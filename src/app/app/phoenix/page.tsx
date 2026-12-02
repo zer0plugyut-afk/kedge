@@ -11,7 +11,7 @@ import { Button, Empty, StatusNote } from "@/components/ui/ui";
 import { CoinGeckoMark } from "@/components/coingecko-mark";
 import { PhoenixLink, PhoenixMark, VelocityLink } from "@/components/venue-mark";
 import { api } from "@/lib/api";
-import { compactUsd, pct, price, usd } from "@/lib/format";
+import { compactUsd, pct, price, riskLabel, usd } from "@/lib/format";
 
 type PhxPosition = { symbol: string; name: string; side: "long" | "short"; notional: number; entry: number; liquidationPrice: number | null; maintenance: number; coingeckoId: string | null; coingeckoPrice: number | null; distancePct: number | null };
 type PhxAccount = { authority: string; subaccount: number; equity: number; maintenance: number; unrealizedPnl: number; health: number; riskState: string; riskTier: string; positions: PhxPosition[] };
@@ -30,6 +30,8 @@ export default function PhoenixPage() {
     setAuthority(mine);
   }, [mine]);
   const q = useQuery({ queryKey: ["phoenix", authority], queryFn: () => api<{ accounts: PhxAccount[] }>(`/api/phoenix/${authority}`), refetchInterval: 20_000 });
+  // Only subaccounts with at least one open position.
+  const open = q.data?.accounts.filter((a) => a.positions.length > 0) ?? [];
   return (
     <>
       <PageHead
@@ -55,9 +57,9 @@ export default function PhoenixPage() {
       <p className="mt-2 px-1 text-[12px] text-muted">{mine && authority === mine ? "Showing your connected wallet." : "The default is an active trader picked from Phoenix's public fills feed, just to show the view."}{mine && authority !== mine && <> <button type="button" className="underline decoration-ink/25 underline-offset-[3px] hover:text-ink" onClick={() => { setInput(mine); setAuthority(mine); }}>Use my wallet</button></>}</p>
       {q.error && <StatusNote tone="err" className="mt-4">{(q.error as Error).message}</StatusNote>}
       <div className="mt-5 space-y-5">
-        {q.data?.accounts.length === 0 && <div className="panel rounded-[24px] p-5"><Empty title="No Phoenix account" text="This address has no Phoenix trader state." /></div>}
-        {q.data?.accounts.map((a) => (
-          <SectionCard key={a.subaccount} title={<span className="flex items-center gap-2">Subaccount {a.subaccount} <Pill tone={a.riskState === "healthy" ? "up" : "warn"}>{a.riskState}</Pill></span>} icon="phoenix" actions={<Addr value={a.authority} href={`https://solscan.io/account/${a.authority}`} />}>
+        {q.data && open.length === 0 && <div className="panel rounded-[24px] p-5"><Empty title="No open positions on this account." text="Paste another Phoenix trader address to watch it." /></div>}
+        {open.map((a) => (
+          <SectionCard key={a.subaccount} title={<span className="flex items-center gap-2">Subaccount {a.subaccount} <Pill tone={a.riskState === "healthy" ? "up" : "warn"}>{riskLabel(a.riskState)}</Pill></span>} icon="phoenix" actions={<Addr value={a.authority} href={`https://solscan.io/account/${a.authority}`} />}>
             <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
               <Stat label="Portfolio value" value={usd(a.equity)} />
               <Stat label="Maintenance" value={usd(a.maintenance)} />
@@ -102,7 +104,7 @@ export default function PhoenixPage() {
           </SectionCard>
         ))}
         {q.isLoading && <div className="panel h-60 animate-pulse rounded-[24px]" />}
-        <GuardOnPhoenix account={q.data?.accounts[0] ?? null} />
+        <GuardOnPhoenix account={open[0] ?? null} />
         <div className="rounded-2xl bg-well px-4 py-3 text-[12.5px] leading-[18px] text-muted">
           <Icon name="info" size={14} className="mr-1 inline" /> Why read-only: Phoenix has no devnet or testnet, and Kedge doesn't spend mainnet funds. The guard program is tested locally on LiteSVM against Phoenix's real programs. The same guard math (maintenance = initial margin × Phoenix's maintenance factor) margins Kedge's long-tail paper positions.
         </div>
