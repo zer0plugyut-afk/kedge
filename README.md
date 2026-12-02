@@ -16,7 +16,6 @@ Testnet only. Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_
 - [What it is](#what-it-is)
 - [On mainnet](#on-mainnet)
   - [How the guard account works](#how-the-guard-account-works)
-  - [Flash Trade (devnet)](#flash-trade-devnet)
 - [Hackathon](#hackathon)
 - [Judging-criteria map](#judging-criteria-map)
 - [How CoinGecko API is used](#how-coingecko-api-is-used)
@@ -101,21 +100,11 @@ Phoenix records the authority PDA as the trader account's owner and **your walle
 
 **Exit.** Revoke the keeper, call `user_withdraw` for the full balance, then `close`. The Phoenix trader account stays with the authority PDA, so `init` can reopen it later.
 
-**Other Solana perp DEXs.** One is now on devnet; the other is researched, not built:
+**Future venues.**
 
-| Venue | Public testnet | How a top-up works |
+| Venue | Status | Why |
 | --- | --- | --- |
-| [Flash Trade](https://docs.flash.trade) | **Yes, and Kedge uses it.** Devnet program `FTPP4jEWW1n8s2FEccwVfS9KCPjpndaswg7Nkkuz4ER4`, pool `devnet.1`. Its USDC comes from the public SPL token faucet. | **Added (devnet).** The keeper calls v2 `deposit_direct` (the depositor signs, the owner doesn't) to fund the trader's Flash deposit ledger within the caps. Moving it into a position (`add_collateral_er`) still needs the owner or a session key, so the owner taps **Add to position**. See [Flash Trade (devnet)](#flash-trade-devnet). |
-| [Jupiter Perps](https://dev.jup.ag/docs/perps) | No | **Not supported.** Add-collateral is an owner-signed request that Jupiter's keepers execute. Positions are tied to the owner wallet, and the IDL defines a `CPINotAllowed` error. |
-
-### Flash Trade (devnet)
-
-- **Setup:** `@flash_trade/flash-sdk-v2` (IDL and pool config), cluster `devnet`, pool `devnet.1`, rollup RPC `https://devnet-as.magicblock.app`. Code: `src/server/flash-core.ts` (instruction builders and decoders), `src/server/flash.ts` (cached reads, keeper, relay), `src/app/app/flash` (watch page).
-- **Watch:** `/app/flash` shows a connected or pasted wallet's Flash positions, margin and deposit ledger. Kedge's server reads them from the base layer and the rollup and caches them for 15 s (`GET /api/flash/{wallet}`). The browser never calls an RPC. Prices are from CoinGecko. Maintenance is size ÷ the custody's max leverage plus the close fee, the rule Flash's SDK uses for liquidation.
-- **Keeper:** opt in on the Flash page (a signed message). Every 60 s the keeper runs the same `decide()` with the caps from your Guard. On a top-up it calls `deposit_direct` from its own devnet USDC (minted from the public faucet when low), creating your ledger first if needed. USDC already waiting in your ledger counts toward the amount, so it doesn't keep depositing while it waits for you.
-- **The gap, honestly:** ledger USDC isn't margin until it's in a position. `add_collateral_er` needs the owner or a session key, and a Flash session key is scoped to the whole program (it could also close positions or remove collateral), not to one instruction. So Kedge doesn't ask for one. Instead, **Add to position** builds the transaction, your wallet signs it, and Kedge relays it to the rollup, after checking it contains only that instruction.
-- **Real devnet run:** the keeper funded the demo wallet's ledger with 5 USDC through `deposit_direct`, and the owner didn't sign ([tx `4bGf2t…`](https://explorer.solana.com/tx/4bGf2tBrXoCV91dHsh2gY3mFEewLkEeEVsZ2qBW3obuH56Pu1JDBTVd6cY1qyZjYRwjD95mNhcRmxybZQXsahT4Y?cluster=devnet)).
-- **Limit today:** Flash's devnet program has `allow_open_position` and ungated trading turned off, so `open_position_er` and `add_collateral_er` return `InstructionNotAllowed` for everyone. `npm run flash-check` shows Kedge's `add_collateral_er` passes every account check on the rollup before that refusal. It also confirms Kedge's instructions match the IDL.
+| [Jupiter Perps](https://dev.jup.ag/docs/perps) | Not supported | Add-collateral is an owner-signed request that Jupiter's keepers execute, and the IDL defines a `CPINotAllowed` error, so a program-owned guard can't top it up. |
 
 ## Hackathon
 
@@ -131,7 +120,7 @@ This is a new project, started 1 Dec 2026. The repo stays private until submissi
 | --- | --- |
 | **Usefulness** — a real problem for a specific user, something they'd use next week | A perp trader on a long-tail market who cannot sit on the book. Caps, a revoke button, and a deposit-only delegate are the product, not a dashboard of prices. |
 | **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range` (including history as far as CoinGecko keeps it (BTC daily OHLC from 2013, SOL from 2020)). Live map: `/app/data`. |
-| **Execution** — works end to end, a judge can run it from the README | Live app, this README, `.env.example`, `npm test` (17 tests on the pure engine and Flash math), `npm run flash-check`, `node scripts/agent-check.mjs` and `scripts/agent-demo.mjs`. |
+| **Execution** — works end to end, a judge can run it from the README | Live app, this README, `.env.example`, `npm test` (13 tests on the pure engine), `node scripts/agent-check.mjs` and `scripts/agent-demo.mjs`. |
 | **Solana integration** — onchain data, wallets, programs | Wallet Standard connect; server-built v0 transactions; Velocity devnet account, faucet, delegate and deposit; browser never talks to an RPC. |
 | **Design and demo** — clear UX and a clear 3-minute story | Landing, frosted sidebar, light/dark, the crash replay with receipts. Demo outline is in the submission notes; the shortest path is Replay a crash. |
 | **This track's lens: are the numbers right, and is the risk handled?** | Health, liq price and odds are derived in `src/lib/risk/engine.ts` (tested). Every log line stores the inputs so a number can be recomputed. Risk handled: caps, cooldown, reserve check, deposit-only delegate, revoke, and honest labels for paper positions and shadow/replay. |
@@ -166,7 +155,6 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 - Tidepool pays dUSDT on Solana devnet to the keeper; the next transaction deposits it.
 - Wallets: Solana Wallet Standard. The server builds unsigned transactions and relays signed ones (`/api/tx/send`). The browser never has an RPC URL.
 - Phoenix (mainnet) is read through its public API for the watch page and for long-tail margin specs.
-- **Flash Trade** (devnet program `FTPP4jEWW1n8s2FEccwVfS9KCPjpndaswg7Nkkuz4ER4`): the keeper's `deposit_direct` funds a trader's deposit ledger. The owner signs `add_collateral_er`, and Kedge relays it to Flash's MagicBlock rollup.
 - `programs/kedge-phoenix-guard` (Rust, Pinocchio, `phoenix-rise` CPI) is the mainnet guard for Phoenix. A PDA owns the trader account, the keeper can only deposit, and only the user can withdraw. It is tested on LiteSVM and not deployed ([On mainnet](#on-mainnet)).
 
 
@@ -174,12 +162,11 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 
 | Venue | Role in Kedge | Why |
 | --- | --- | --- |
-| **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | Trading venue on **Solana devnet**. Account creation, faucet dUSDT, deposit-only delegate, real margin deposits. | A Solana perp DEX, forked from Drift. This is where Kedge executes. Devnet oracle is stale, so positions are paper; deposits are real. |
+| **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | Trading venue and **hands-free guard on Solana devnet**. Account creation, faucet dUSDT, deposit-only delegate, real margin deposits. | A Solana perp DEX, forked from Drift. This is where Kedge executes. Devnet oracle is stale, so positions are paper; deposits are real. |
 | **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Read-only** watch of mainnet trader margin and CoinGecko-priced markets. The mainnet guard program is in the repo, tested on LiteSVM, and not deployed. | A Solana perp DEX by Ellipsis Labs. Mainnet only. The app signs nothing and moves nothing on Phoenix. See [On mainnet](#on-mainnet). |
-| Drift | Not supported | Paused after the 1 Apr 2026 exploit. Velocity is the fork we use. |
-| **[Flash Trade](https://docs.flash.trade)** | Watch and keeper on **Solana devnet** (pool `devnet.1`). The keeper funds your Flash deposit ledger with `deposit_direct`, within your caps. You tap Add to position to move it into a position. | A Solana perp DEX with a public devnet. Adding to a position needs the owner's signature. See [Flash Trade (devnet)](#flash-trade-devnet). |
-| Jupiter Perps | Not supported | Owner-signed requests, and CPI looks restricted. See [On mainnet](#on-mainnet). |
-| Velocity or Phoenix **mainnet** fills | Not supported | This build stays on testnet / paper. No mainnet spend. |
+| [Jupiter Perps](https://dev.jup.ag/docs/perps) | Not supported | Add-collateral is an owner-signed request, and its program defines `CPINotAllowed`. |
+
+Drift is paused after the 1 Apr 2026 exploit; Velocity is the fork Kedge uses. Velocity and Phoenix mainnet fills are not sent: this build stays on testnet / paper, with no mainnet spend.
 
 ## Code structure
 
@@ -187,15 +174,15 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 kedge/
 ├── src/app/                  # Next.js App Router: landing, /app pages, API routes
 │   ├── page.tsx              # Landing
-│   ├── app/                  # Guarded app (overview, positions, guard, log, replay, backtest, Phoenix watch, Flash watch, CoinGecko data, docs, faucet)
-│   └── api/                  # JSON API, including /api/health, /api/chains, /api/coingecko/*, /api/risk, /api/demo/run, /api/verify, /api/mainnet/simulate, /api/flash/{wallet}
+│   ├── app/                  # Guarded app (overview, positions, guard, log, replay, backtest, Phoenix watch, CoinGecko data, docs, faucet)
+│   └── api/                  # JSON API, including /api/health, /api/chains, /api/coingecko/*, /api/risk, /api/demo/run, /api/verify, /api/mainnet/simulate
 ├── src/components/           # UI: shell, walkthrough, setup/open modals, charts, CoinGecko/venue marks, source-chain picker
 ├── src/lib/                  # Shared types, markets, chains catalog, risk engine (pure, tested), verified txs
 ├── programs/kedge-phoenix-guard/  # Solana program: deposit-only Phoenix guard (Pinocchio + phoenix-rise CPI, LiteSVM tests)
-├── src/server/               # Keeper, CoinGecko Pro client, Tidepool, 1Click dry quotes, NEAR/EVM payers, Velocity, Flash, Solana txs
+├── src/server/               # Keeper, CoinGecko Pro client, Tidepool, 1Click dry quotes, NEAR/EVM payers, Velocity, Solana txs
 ├── public/brand/             # Official CoinGecko, Velocity and Phoenix marks (see SOURCE.txt)
 ├── public/llms.txt           # Agent-oriented description + curl examples
-├── scripts/                  # agent-check.mjs, agent-demo.mjs, flash-check.ts, flash-devnet-topup.ts
+├── scripts/                  # agent-check.mjs, agent-demo.mjs
 ├── docs/shots/               # README screenshots
 ├── AGENTS.md                 # How an agent should operate this repo
 └── .env.example
@@ -270,8 +257,6 @@ Multi-chain source proofs, also 1 Dec 2026 (~18:45 Africa/Accra, UTC), same demo
 - **Ethereum Sepolia** 3 USDC → 2.9952 dUSDT: [USDC transfer](https://sepolia.etherscan.io/tx/0xe797ef3d63027f6b5f3d6c8b194a16610c448859bc7b5069f23fc3262cde5450) · [Tidepool](https://www.usetidepool.tech/v0/status?depositAddress=0x9008Ba5a11dFcD653597895175B909326ed9755d) · [Velocity deposit](https://explorer.solana.com/tx/46kduEaECHDjmJUkVJDhUEEZYYBmviZEuf723QhbV9T46TFnrufppUwpjynZP4uVdHESmpTgXGexsEJ7tgbHwGTK?cluster=devnet)
 - **Arbitrum Sepolia** 0.80 USDC → 0.7987 dUSDT: [USDC transfer](https://sepolia.arbiscan.io/tx/0x1afd83d38ab29ee095228421c25bae2cd0fd06812a0276fa820265b66de43157) · [Tidepool](https://www.usetidepool.tech/v0/status?depositAddress=0x12c1fFEA26AEde3799183b9D9d1b5a1A1b7f6B41) · [Velocity deposit](https://explorer.solana.com/tx/37L3Kr15WgKgXPBnFC9yETUeLypcADkZmVLMd2Hti8ooPeZfgsVSiQjFpKwaodHpSVepMid5xTsm14CghA3McnVf?cluster=devnet)
 
-Flash Trade devnet, 1 Dec 2026 (~22:45 Africa/Accra, UTC): the keeper funded the demo wallet's Flash deposit ledger with 5 USDC via `deposit_direct`, and the owner didn't sign: [4bGf2t…](https://explorer.solana.com/tx/4bGf2tBrXoCV91dHsh2gY3mFEewLkEeEVsZ2qBW3obuH56Pu1JDBTVd6cY1qyZjYRwjD95mNhcRmxybZQXsahT4Y?cluster=devnet).
-
 Velocity deposits from the FARTCOIN replay:
 
 - [3SQhaRx…](https://explorer.solana.com/tx/3SQhaRxSCdHHbK6qfcb3hckAtHehYxsCVDMYZApB89aJYH1wach79fo8gRYcpoEDaEPikYpHRybSf8a313phHF1u?cluster=devnet)
@@ -292,7 +277,6 @@ curl -s $H/api/coingecko/trades?market=FARTCOIN
 curl -s $H/api/risk/FARTCOIN              # live decision on a standard 5× long
 curl -s -X POST $H/api/demo/run           # narrated crash + real tx links (does not move funds)
 curl -s $H/api/verify                     # re-reads those txs on chain
-curl -s $H/api/flash/36NRe6kU6S6rZe3V8utmXHWMu9ajae32kBWhTXNZVNZS   # Flash devnet: positions, margin, deposit ledger
 ```
 
 `KEDGE_URL=$H node scripts/agent-check.mjs` runs all of the above. A throwaway wallet through faucet → setup → guard → position is `node scripts/agent-demo.mjs`. Full reference: [llms.txt](public/llms.txt) and [AGENTS.md](AGENTS.md).

@@ -67,15 +67,6 @@ curl -s "$H/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93g
 
 The in-app Testnet/Mainnet switch is a zero-spend dry run: live Phoenix and Velocity positions, the same CoinGecko `decide()` engine, and 1Click quotes with `dry: true`. It never signs or sends a mainnet transaction.
 
-### 8. Flash Trade on devnet
-
-```bash
-curl -s $H/api/flash/36NRe6kU6S6rZe3V8utmXHWMu9ajae32kBWhTXNZVNZS | jq '{ledgerUsdc: .account.ledger.usdc, positions: [.account.positions[] | {name, sizeUsd, collateralUsd, price, health, liquidationPrice}], keeperOn: .guard.enabled, caps: {maxTopUp: .guard.maxTopUp, dailyCap: .guard.dailyCap}, decisions}'
-npm run flash-check -- 36NRe6kU6S6rZe3V8utmXHWMu9ajae32kBWhTXNZVNZS   # read-only: instructions match the IDL, ledger decodes, rollup accepts the accounts
-```
-
-Flash Trade's devnet program (`FTPP4jEWW1n8s2FEccwVfS9KCPjpndaswg7Nkkuz4ER4`, pool `devnet.1`): positions, margin and the Flash deposit ledger for any wallet, read and cached by the server (15 s) and priced by CoinGecko. A wallet turns the keeper on with the signed message `flash-guard` (`{"enabled": true}`) to `POST /api/flash/guard`. Then, when `decide()` says top up, the keeper calls `deposit_direct` to fund that wallet's ledger within its Guard caps. Moving ledger USDC into a position (`add_collateral_er`) needs the owner's signature: `POST /api/tx/flash-add` returns an unsigned transaction, and `/api/tx/send` with `kind: "flash-add"` relays it to Flash's rollup. Flash currently gates opening positions on devnet (`InstructionNotAllowed`).
-
 ## Working on this repo
 
 - Next.js 16 App Router, TypeScript, Tailwind 4. Node 24 (uses `node:sqlite`).
@@ -88,8 +79,7 @@ Flash Trade's devnet program (`FTPP4jEWW1n8s2FEccwVfS9KCPjpndaswg7Nkkuz4ER4`, po
 
 - Trading and top-ups are on [Velocity](https://docs.velocity.exchange) devnet (a Solana perp DEX, forked from Drift). [Phoenix](https://docs.phoenix.trade) is read-only. Do not imply mainnet fills.
 - **On mainnet:** Velocity runs the hands-free guard on testnet today. Phoenix (mainnet only, no devnet or testnet) is guarded through `programs/kedge-phoenix-guard`, a Rust/Pinocchio program built on `phoenix-rise` CPI. A per-user PDA owns the Phoenix trader account, and the user's wallet is the position authority. The keeper's only instruction is `keeper_deposit`: vault → Ember → Phoenix margin, within the per-top-up and daily caps. Only the user can withdraw, and only to their own USDC account. It is tested on LiteSVM against Phoenix's real programs (`cargo build-sbf && PHOENIX_MAINNET_BPF_PROGRAMS=1 RISE_SDK_LOCALNET_REQUIRE_PROGRAMS=1 cargo test` in that folder). It is **not deployed** and needs an audit and real funds. Never deploy it or send to mainnet from this repo. Don't add a keeper withdraw or trade path. Keep `target/` out of git, and never commit a program keypair.
-- **Flash Trade (devnet)** is a venue: `src/server/flash-core.ts` (instruction builders and decoders from the SDK's IDL, using the app's own web3.js), `src/server/flash.ts` (cached reads, keeper, rollup relay), `/app/flash`. The keeper's only Flash write is `deposit_direct` into the owner's deposit ledger, within the Guard caps. Never build a keeper path for `add_collateral_er`, withdrawals or trades, and don't ask users for a Flash session key (it is program-wide, not per-instruction). Devnet only. `scripts/flash-devnet-topup.ts` simulates unless `SEND=1`.
-- Jupiter Perps is not supported (owner-signed requests, and CPI looks restricted). See README → On mainnet.
+- Jupiter Perps is not supported: add-collateral is an owner-signed request, and its program defines `CPINotAllowed`.
 - Default funding path for real users: **your funds, your wallet, one capped signature**. Any injected EVM wallet (MetaMask, Rabby, Coinbase Wallet, Brave, …) on Ethereum, Base or Arbitrum Sepolia. The user signs a one-time capped ERC-20 `approve`; while they are away the keeper may only `transferFrom` up to that cap and the daily limit, then Tidepool delivers dUSDT into **that user's** Velocity account. Remaining allowance: `GET /api/evm/source`. Revoke is `approve(0)`. The keeper can never withdraw from Velocity.
 - The shared testnet reserve is a labelled demo/testnet fallback (`fundingSource: "reserve"`). The public demo and `scripts/agent-demo.mjs` use the reserve. Wallet mode requires a live EVM `sourceChain` and `evmAddress`. Catalog: `src/lib/chains.ts`; `GET /api/chains` (includes `evmSpender`). Be honest in the UI about any chain that is not yet funded or wired.
 - One keeper serves all users. Guard settings, caps, daily budget and the decision log are per wallet. A top-up only ever deposits into that user's Velocity account. Decision-log titles distinguish wallet pulls from the labelled reserve fallback.

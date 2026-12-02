@@ -1,11 +1,10 @@
 /** The exact text a wallet signs for Kedge actions. Built the same way in the browser and checked on the server. */
-export type SignedAction = "save-guard" | "open-position" | "close-position" | "flash-guard";
+export type SignedAction = "save-guard" | "open-position" | "close-position";
 
 const VERBS: Record<SignedAction, string> = {
   "save-guard": "save your guard settings",
   "open-position": "open a paper position",
   "close-position": "close a paper position",
-  "flash-guard": "turn the Flash Trade guard on or off",
 };
 
 export function actionMessage(action: SignedAction, wallet: string, payload: unknown, nonce: string, issued: string): string {

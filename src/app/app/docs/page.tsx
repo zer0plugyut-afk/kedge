@@ -14,7 +14,6 @@ const SECTIONS: { id: string; title: string; icon: IconName }[] = [
   { id: "on-mainnet", title: "On mainnet", icon: "phoenix" },
   { id: "keeper-users", title: "One keeper, every user", icon: "robot" },
   { id: "venues", title: "Supported venues", icon: "live" },
-  { id: "flash", title: "Flash Trade (devnet)", icon: "bolt" },
   { id: "account", title: "Your Velocity account", icon: "wallet" },
   { id: "delegate", title: "Delegate access", icon: "key" },
   { id: "allowance", title: "Source-chain allowance", icon: "lock" },
@@ -83,7 +82,7 @@ export default function Docs() {
             <p>Two program addresses per user, with no private key: the <b>guard</b> (<Mono>["guard", user]</Mono>) stores you, the keeper, whether it is enabled, the per-top-up cap, the daily cap and today&apos;s spend. The <b>authority</b> (<Mono>["authority", user]</Mono>) is the Phoenix trader wallet. It owns the Phoenix trader account, the USDC guard vault and the Phoenix collateral account, and only the program can sign for it.</p>
             <p className="mt-2">Who signs what: <Mono>init</Mono>, <Mono>user_withdraw</Mono>, <Mono>set_limits</Mono>, <Mono>set_keeper</Mono> and <Mono>close</Mono> are yours. <Mono>keeper_deposit</Mono> is the named keeper&apos;s, only while enabled. Caps are enforced on chain: over the per-top-up cap fails (6002), over the daily cap fails (6003), and the day resets at 00:00 UTC. Revoke with <Mono>set_keeper(…, false)</Mono>. Exit: revoke, <Mono>user_withdraw</Mono> everything to your own USDC account, then <Mono>close</Mono>.</p>
           </Box>
-          <Note>Proven in the repo's LiteSVM tests (<Mono>cargo test</Mono> in <Mono>programs/kedge-phoenix-guard</Mono>), against Phoenix, Ember and Hawkeye programs fetched from mainnet. Covered: top-ups within caps, the per-top-up and daily caps, the daily reset, the keeper unable to withdraw, trade or change settings, user-only withdrawals to the user's own account, revoke, and close. Other Solana perp DEXs: <a href="#flash" className="underline decoration-ink/25 underline-offset-[3px]">Flash Trade</a> is now a devnet venue. Jupiter Perps is not supported: it uses owner-signed requests, and its program defines a &quot;CPI not allowed&quot; error.</Note>
+          <Note>Proven in the repo's LiteSVM tests (<Mono>cargo test</Mono> in <Mono>programs/kedge-phoenix-guard</Mono>), against Phoenix, Ember and Hawkeye programs fetched from mainnet. Covered: top-ups within caps, the per-top-up and daily caps, the daily reset, the keeper unable to withdraw, trade or change settings, user-only withdrawals to the user's own account, revoke, and close. Future venues: Jupiter Perps is not supported, because add-collateral is an owner-signed request and its program defines a &quot;CPI not allowed&quot; error.</Note>
         </Section>
 
         <Section id="keeper-users" title="One keeper, every user" icon="robot">
@@ -104,19 +103,7 @@ export default function Docs() {
               <PhoenixLink>Phoenix</PhoenixLink> is a Solana perp DEX by Ellipsis Labs (<a href="https://www.phoenix.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">phoenix.trade</a>, <PhoenixLink>docs</PhoenixLink>). It is mainnet-only, so Kedge watches trader margin and CoinGecko-priced markets and does not sign or move funds.
             </Box>
           </div>
-          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75"><a href="#flash" className="underline decoration-ink/25 underline-offset-[3px]">Flash Trade</a> is watched on devnet, and the keeper funds your Flash deposit ledger. Not supported in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against) and Jupiter Perps (owner-signed requests, see <a href="#on-mainnet" className="underline decoration-ink/25 underline-offset-[3px]">On mainnet</a>). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
-        </Section>
-
-        <Section id="flash" title="Flash Trade (devnet)" icon="bolt">
-          <p><a href="https://docs.flash.trade" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">Flash Trade</a> is a Solana perp DEX with a public devnet: program <Mono>FTPP4jEW…z4ER4</Mono>, pool <Mono>devnet.1</Mono>, through its v2 SDK. Positions run on a MagicBlock ephemeral rollup. <a href="/app/flash" className="underline decoration-ink/25 underline-offset-[3px]">Flash watch</a> shows a wallet&apos;s positions, margin and Flash deposit ledger. Kedge&apos;s server reads them (cached 15 s), and prices come from CoinGecko.</p>
-          <NumberedSteps
-            steps={[
-              { title: "Turn the keeper on", body: <>Sign a free message on the Flash page. Your caps come from Guard.</> },
-              { title: "The keeper funds your ledger", body: <>When <Mono>decide()</Mono> says top up, the keeper calls <Mono>deposit_direct</Mono>. It signs as depositor and pays from its devnet USDC, and your ledger is credited. You sign nothing. USDC already in your ledger counts toward the amount.</> },
-              { title: "You tap Add to position", body: <>Ledger USDC isn&apos;t margin until it&apos;s in a position. <Mono>add_collateral_er</Mono> needs your signature or a session key. A Flash session key covers the whole program (it could also close positions or remove collateral), so Kedge doesn&apos;t ask for one. Kedge builds the transaction, you sign, and Kedge relays only that instruction to the rollup.</> },
-            ]}
-          />
-          <Note>Real devnet run: the keeper funded the demo wallet&apos;s ledger with 5 USDC through <Mono>deposit_direct</Mono>, and the owner didn&apos;t sign (<a href="https://explorer.solana.com/tx/4bGf2tBrXoCV91dHsh2gY3mFEewLkEeEVsZ2qBW3obuH56Pu1JDBTVd6cY1qyZjYRwjD95mNhcRmxybZQXsahT4Y?cluster=devnet" target="_blank" rel="noopener" className="underline decoration-ink/25 underline-offset-[3px]">4bGf2t…</a>). Flash&apos;s devnet program currently refuses new positions and adding collateral for everyone (<Mono>InstructionNotAllowed</Mono>), so the add step can&apos;t run end to end there today. Its devnet USDC comes from the public SPL token faucet.</Note>
+          <p className="mt-3 text-[13.5px] leading-[20px] text-ink/75">Not supported in this build: Drift (paused after the 1 Apr 2026 exploit; Velocity is the fork we execute against) and Jupiter Perps (owner-signed add-collateral requests, see <a href="#on-mainnet" className="underline decoration-ink/25 underline-offset-[3px]">On mainnet</a>). Mainnet Velocity and Phoenix fills are not sent: the in-app Mainnet switch is a zero-spend dry run (read-only positions, decide(), 1Click quotes with dry: true). See <a href="#mainnet" className="underline decoration-ink/25 underline-offset-[3px]">Mainnet path</a>.</p>
         </Section>
 
         <Section id="account" title="Your Velocity account" icon="wallet">

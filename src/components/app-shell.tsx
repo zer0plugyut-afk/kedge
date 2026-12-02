@@ -26,7 +26,6 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/app/replay", label: "Replay a crash", icon: "replay" },
   { href: "/app/backtest", label: "Backtest", icon: "backtest" },
   { href: "/app/phoenix", label: "Phoenix watch", icon: "phoenix" },
-  { href: "/app/flash", label: "Flash watch", icon: "bolt" },
   { href: "/app/mainnet", label: "Mainnet dry run", icon: "eye" },
   { href: "/app/data", label: "CoinGecko data", icon: "pulse" },
 ];
