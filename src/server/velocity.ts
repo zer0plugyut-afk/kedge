@@ -1,5 +1,5 @@
 import "server-only";
-import { PublicKey, type Keypair, type Transaction, type VersionedTransaction } from "@solana/web3.js";
+import { PublicKey, type Keypair, type Transaction, type TransactionInstruction, type VersionedTransaction } from "@solana/web3.js";
 import { BN, BulkAccountLoader, QUOTE_PRECISION, SpotBalanceType, VelocityClient, Wallet, convertToNumber, decodeUser, getTokenAmount, getUserAccountPublicKeySync, initialize, type IWallet, type SpotMarketAccount } from "@velocity-exchange/sdk";
 import { VELOCITY, config } from "./config";
 import { buildV0, connection, dusdtAta, faucetMintIx, sendAndConfirm } from "./solana";
@@ -146,13 +146,13 @@ export async function buildDepositTx(owner: PublicKey, usd: number, mintFirst: b
  * The keeper's one write: deposit dUSDT from its own token account into `owner`'s Velocity account, as that account's
  * delegate. The program lets a delegate deposit but refuses withdrawals (see Docs → Delegate access).
  */
-/** Deposit as delegate. `from` defaults to the keeper's dUSDT account; pass the user's account to pull through the keeper's SPL allowance. */
-export async function delegateDeposit(keeper: Keypair, owner: PublicKey, usd: number, from?: PublicKey): Promise<string> {
+/** Deposit as delegate from the keeper's dUSDT account. `pre` instructions run first in the same transaction (e.g. a pull through the keeper's SPL allowance). */
+export async function delegateDeposit(keeper: Keypair, owner: PublicKey, usd: number, pre: TransactionInstruction[] = []): Promise<string> {
   const c = client(new Wallet(keeper), owner);
   await c.subscribe();
   try {
-    const ix = await c.getDepositInstruction(base(usd), 0, from ?? dusdtAta(keeper.publicKey), 0, false, true);
-    return await sendAndConfirm(await buildV0(keeper.publicKey, [ix]), [keeper]);
+    const ix = await c.getDepositInstruction(base(usd), 0, dusdtAta(keeper.publicKey), 0, false, true);
+    return await sendAndConfirm(await buildV0(keeper.publicKey, [...pre, ix]), [keeper]);
   } finally {
     await c.unsubscribe();
   }

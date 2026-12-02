@@ -1,6 +1,6 @@
 import "server-only";
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction, type TransactionInstruction } from "@solana/web3.js";
-import { createApproveCheckedInstruction, createAssociatedTokenAccountIdempotentInstruction, createRevokeInstruction, getAccount, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { createApproveCheckedInstruction, createAssociatedTokenAccountIdempotentInstruction, createRevokeInstruction, createTransferCheckedInstruction, getAccount, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { ASSETS, VELOCITY, config } from "./config";
 
 /** Solana devnet access. Only the server holds the RPC URL; the browser goes through Kedge's API. */
@@ -95,4 +95,9 @@ export async function solanaAllowance(owner: PublicKey, keeper: PublicKey): Prom
   } catch {
     return { allowance: 0, balance: 0 };
   }
+}
+
+/** The keeper, as SPL delegate, moves dUSDT from the user's token account to its own (then deposits it into the user's Velocity account in the same tx). */
+export function pullFromUserIx(owner: PublicKey, keeper: PublicKey, usd: number): TransactionInstruction {
+  return createTransferCheckedInstruction(dusdtAta(owner), MINT, dusdtAta(keeper), keeper, BigInt(Math.round(usd * 10 ** ASSETS.solDusdt.decimals)), ASSETS.solDusdt.decimals);
 }

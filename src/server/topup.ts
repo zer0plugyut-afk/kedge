@@ -5,7 +5,7 @@ import { ASSETS, config } from "./config";
 import { evmAccountState, evmReserveAddress, evmGasEth, evmUsdcBalance, payEvmDeposit, transferFromUser } from "./evm";
 import { isLiveEvmSourceChain } from "@/lib/chains";
 import { nearTxUrl, payDeposit, reserveUsdc } from "./near";
-import { balances, dusdtAta, solanaAllowance, solTxUrl } from "./solana";
+import { balances, pullFromUserIx, solanaAllowance, solTxUrl } from "./solana";
 import { store, type Step } from "./store";
 import * as tidepool from "./tidepool";
 import { delegateDeposit } from "./velocity";
@@ -36,7 +36,8 @@ async function executeSolana(owner: string, positionId: number | null, usd: numb
     const { allowance, balance } = await solanaAllowance(user, keeper.publicKey);
     const amount = Math.floor(Math.min(usd, allowance, balance) * 1e6) / 1e6;
     if (amount < usd - 1e-6) throw new Error(`Solana wallet allowance or balance too low: ${Math.min(allowance, balance).toFixed(2)} dUSDT available, ${usd.toFixed(2)} needed`);
-    const sig = await delegateDeposit(keeper, user, amount, dusdtAta(user));
+    // One transaction: SPL transfer from the user's dUSDT account (keeper is the capped delegate) → keeper, then deposit into the user's Velocity account.
+    const sig = await delegateDeposit(keeper, user, amount, [pullFromUserIx(user, keeper.publicKey, amount)]);
     if (positionId !== null) store.addMargin(positionId, amount);
     steps[0] = { ...steps[0], state: "done", detail: `${amount.toFixed(4)} dUSDT moved from your Solana wallet into your Velocity collateral`, txs: [{ label: "Velocity deposit", url: solTxUrl(sig), hash: sig }] };
     store.updateTopUp(id, steps, "done");
