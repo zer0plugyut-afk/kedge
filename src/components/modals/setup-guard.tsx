@@ -214,7 +214,7 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
         hint: "One signature in your EVM wallet. Capped, revocable, and the keeper can never withdraw from Velocity.",
         run: async () => {
           const { evm: evmNow, writeContractAsync: write, switchChainAsync: switchChain } = evmRef.current;
-          const accountAddr = evmNow.address ?? (guard.evmAddress as `0x${string}` | null);
+          const accountAddr = evmNow.address ?? (guard.evmAddress && /^0x[0-9a-fA-F]{40}$/.test(guard.evmAddress) ? (guard.evmAddress as `0x${string}`) : null);
           if (!accountAddr || !isLiveEvmSourceChain(guard.sourceChain) || evmNow.chainId == null) {
             throw new Error("Connect your EVM wallet on the previous page first");
           }

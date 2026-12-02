@@ -71,7 +71,7 @@ function SourceNote({ a, status }: { a?: Account; status?: Status }) {
   if (g?.fundingSource === "wallet" && g.evmAddress) {
     return (
       <span>
-        Capped allowance from <Addr value={g.evmAddress} href={chainById(g.sourceChain)?.explorerAddr?.(g.evmAddress)} head={6} tail={4} />
+        Capped allowance from <Addr value={g.evmAddress} href={g.evmAddress.includes("…") ? undefined : chainById(g.sourceChain)?.explorerAddr?.(g.evmAddress)} head={6} tail={4} />
         {g.fallbackToReserve ? " · shared reserve is the labelled testnet fallback" : ""}
         {g.confidential ? " · confidential mode on" : ""}
       </span>

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { erc20Abi, parseUnits } from "viem";
+import { erc20Abi, isAddress, parseUnits } from "viem";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWriteContract } from "wagmi";
 import { waitForTransactionReceipt } from "wagmi/actions";
 import { chainById, isLiveEvmSourceChain, TIDEPOOL_FAUCET, type SourceChainId, type LiveEvmSourceId, DEFAULT_WALLET_CHAIN } from "@/lib/chains";
@@ -180,7 +180,7 @@ function WalletAllowance({
   const [busy, setBusy] = useState<"approve" | "revoke" | null>(null);
   const wanted = EVM_CHAIN_ID[chain];
   const token = chainById(chain)?.usdc;
-  const owner = evm.address ?? evmAddress;
+  const owner = evm.address ?? (evmAddress && isAddress(evmAddress) ? evmAddress : null);
   const src = useEvmSource(chain, owner);
   const spender = src.data?.spender ?? null;
   const decimals = src.data?.decimals ?? token?.decimals ?? 6;

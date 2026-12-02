@@ -1,4 +1,5 @@
 import "server-only";
+import { maskEvm } from "./privacy";
 import { PublicKey } from "@solana/web3.js";
 import type { MarketId } from "@/lib/markets";
 import { config } from "./config";
@@ -37,7 +38,7 @@ export async function accountView(wallet: string) {
     velocity: acct,
     delegateOk: acct.exists && acct.delegate === config.keeper().publicKey.toBase58(),
     balances: bal,
-    guard,
+    guard: { ...guard, evmAddress: maskEvm(guard.evmAddress) },
     positions,
     allocated,
     free: Math.max(0, acct.collateral - allocated),

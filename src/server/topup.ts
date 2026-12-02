@@ -164,8 +164,8 @@ async function execute(owner: string, positionId: number | null, usd: number, on
         : payer.fallback
           ? `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve (demo/testnet fallback)`
           : `${usd.toFixed(2)} USDC from the ${chain.label} shared testnet reserve`;
-    // Confidential + own wallet: the origin tx names the user's EVM wallet, so the public receipt leaves it out.
-    set(1, { state: "done", detail: payDetail, txs: confidential && payer.kind === "wallet" ? [] : [{ label: payLabel, url: payUrl, hash: payHash }] });
+    // Confidential: the public receipt leaves out the origin-chain tx (it names the paying wallet).
+    set(1, { state: "done", detail: payDetail, txs: confidential ? [] : [{ label: payLabel, url: payUrl, hash: payHash }] });
 
     at = 2;
     set(2, { state: "now", detail: "Waiting for the solver…" });
