@@ -1,8 +1,9 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { isAddress } from "viem";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, useAccount } from "@/lib/api";
+import { api, useAccount, useEvmSource } from "@/lib/api";
 import { DEFAULT_GUARD } from "@/lib/risk/engine";
 import { useKedgeWallet } from "@/lib/solana-client";
 import type { Account, Guard } from "@/lib/types";
@@ -10,7 +11,7 @@ import { FlowFooter, useFlow, type Step } from "../flow";
 import { TxLinks } from "../kit";
 import { AmountWell, Field, Modal, ModalActions, Stepper, inputCls } from "../ui/extra";
 import { Icon } from "../ui/icons";
-import { FundingSourceFields, type FundingDraft, approveFundingCap } from "../funding-source";
+import { FundingSourceFields, type FundingDraft, approveFundingCap, evmWalletStepIssue } from "../funding-source";
 import { StatusNote } from "../ui/ui";
 import { VelocityLink } from "../venue-mark";
 import { WalletChip } from "../wallet";
@@ -37,19 +38,25 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
     confidential: false,
     solanaCap: 50,
   });
+  const hydrated = useRef(false);
   useEffect(() => {
+    if (!open) {
+      hydrated.current = false;
+      return;
+    }
     const saved = acct.data?.guard;
-    if (!saved) return;
+    if (!saved || hydrated.current) return;
+    hydrated.current = true;
     setFunding({
       fundingSource: saved.fundingSource ?? "wallet",
       fallbackToReserve: saved.fallbackToReserve !== false,
       sourceChain: saved.fundingSource === "reserve" ? (saved.sourceChain ?? DEFAULT_WALLET_CHAIN) : (isLiveEvmSourceChain(saved.sourceChain) ? saved.sourceChain : DEFAULT_WALLET_CHAIN),
-      evmAddress: saved.evmAddress ?? null,
+      evmAddress: saved.evmAddress && isAddress(saved.evmAddress) ? saved.evmAddress : null,
       evmAllowanceCap: saved.evmAllowanceCap || 50,
       confidential: saved.confidential === true,
       solanaCap: saved.solanaCap || 50,
     });
-  }, [acct.data?.guard]);
+  }, [open, acct.data?.guard]);
   const close = (o: boolean) => {
     onOpenChange(o);
     if (!o) setTimeout(() => setPage(0), 200);
@@ -74,13 +81,39 @@ export function SetupGuardModal({ open, onOpenChange }: { open: boolean; onOpenC
   const t = Number(g.triggerHealth), m = Number(g.maxTopUp), c = Number(g.dailyCap);
   const limitsOk = (exists || (d >= 10 && d <= 1000)) && t >= 5 && t < 55 && m >= 1 && m <= 50 && c >= m && c <= 200;
   const fundingOk = walletMode ? isLiveEvmSourceChain(funding.sourceChain) : true;
-  const evmOk = !walletMode || (!!funding.evmAddress && funding.evmAllowanceCap >= 1 && isLiveEvmSourceChain(funding.sourceChain));
+  const evmAcct = useEvmAccount();
+  const evmOwner =
+    (evmAcct.address && isAddress(evmAcct.address) ? evmAcct.address : null) ??
+    (funding.evmAddress && isAddress(funding.evmAddress) ? funding.evmAddress : null);
+  const evmSrc = useEvmSource(isLiveEvmSourceChain(funding.sourceChain) ? funding.sourceChain : DEFAULT_WALLET_CHAIN, evmOwner);
+  const evmIssue = walletMode
+    ? evmWalletStepIssue({
+        evmAddress: funding.evmAddress,
+        connectedAddress: evmAcct.address,
+        chainId: evmAcct.chainId,
+        sourceChain: funding.sourceChain,
+        cap: funding.evmAllowanceCap,
+        allowance: evmSrc.data?.allowance,
+        allowanceLoading: evmSrc.data == null && (evmSrc.isPending || evmSrc.isFetching),
+        fallbackToReserve: funding.fallbackToReserve,
+      })
+    : null;
+  const evmOk = !evmIssue;
+  const nextHint =
+    page === 0 && !limitsOk
+      ? "Check the deposit and the limits. Trigger health is 5–54, and the max top-up cannot exceed the daily cap."
+      : page === 1 && !fundingOk
+        ? "Pick Ethereum Sepolia, Base Sepolia or Arbitrum Sepolia."
+        : walletMode && page === 2 && evmIssue
+          ? evmIssue
+          : undefined;
 
   const footer = !wallet ? undefined : page === labels.length - 1 ? undefined : (
     <ModalActions
       onBack={page > 0 ? () => setPage((n) => n - 1) : undefined}
       onNext={() => setPage((n) => n + 1)}
       nextDisabled={page === 0 ? !limitsOk : page === 1 ? !fundingOk : !evmOk}
+      hint={nextHint}
     />
   );
 
@@ -169,6 +202,9 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
   const exists = !!account?.velocity.exists;
   const delegateOk = !!account?.delegateOk;
   const chain = chainById(guard.sourceChain);
+  const evmOwner = evm.address ?? (guard.evmAddress && isAddress(guard.evmAddress) ? guard.evmAddress : null);
+  const evmSrc = useEvmSource(isLiveEvmSourceChain(guard.sourceChain) ? guard.sourceChain : null, evmOwner);
+  const evmAlreadyApproved = (evmSrc.data?.allowance ?? 0) + 1e-9 >= guard.evmAllowanceCap;
   const steps = useMemo<Step<Ctx>[]>(() => {
     const out: Step<Ctx>[] = [];
     if ((account?.balances.sol ?? 0) < 0.04 && !exists)
@@ -208,7 +244,7 @@ function Run({ wallet, account, deposit, guard, onBack, onClose }: { wallet: str
         },
       });
     }
-    if (guard.fundingSource === "wallet") {
+    if (guard.fundingSource === "wallet" && !evmAlreadyApproved) {
       out.push({
         label: `Approve Kedge to pull up to ${guard.evmAllowanceCap} USDC from your wallet`,
         hint: "One signature in your EVM wallet. Capped, revocable, and the keeper can never withdraw from Velocity.",

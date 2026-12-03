@@ -99,6 +99,7 @@ export function ModalActions({
   nextDisabled,
   backLabel = "Back",
   leading,
+  hint,
 }: {
   onBack?: () => void;
   onNext?: () => void;
@@ -106,20 +107,25 @@ export function ModalActions({
   nextDisabled?: boolean;
   backLabel?: string;
   leading?: ReactNode;
+  /** Plain-language reason the Next button is off, shown above the row. */
+  hint?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {leading}
-      {onBack && (
-        <button type="button" onClick={onBack} className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] text-ink/70 hover:bg-ink/[0.04] hover:text-ink">
-          {backLabel}
-        </button>
-      )}
-      {onNext && (
-        <button type="button" disabled={nextDisabled} onClick={onNext} className="btn-ink ml-auto inline-flex h-12 min-w-[8.5rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">
-          {nextLabel} <Icon name="arrow-right" size={17} />
-        </button>
-      )}
+    <div className="space-y-2">
+      {hint ? <p className="text-[12.5px] leading-[18px] text-muted">{hint}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {leading}
+        {onBack && (
+          <button type="button" onClick={onBack} className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[15px] text-ink/70 hover:bg-ink/[0.04] hover:text-ink">
+            {backLabel}
+          </button>
+        )}
+        {onNext && (
+          <button type="button" disabled={nextDisabled} onClick={onNext} className="btn-ink ml-auto inline-flex h-12 min-w-[8.5rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] text-white disabled:cursor-not-allowed disabled:opacity-45 dark:text-white">
+            {nextLabel} <Icon name="arrow-right" size={17} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { erc20Abi, isAddress, parseUnits } from "viem";
 import { useAccount, useConnect, useDisconnect, useSwitchChain, useWriteContract } from "wagmi";
 import { waitForTransactionReceipt } from "wagmi/actions";
@@ -147,6 +147,36 @@ function ModeTile({ title, note, on, disabled, onClick }: { title: string; note:
   );
 }
 
+/** Why the EVM-wallet setup step cannot continue, in plain language, or null if it can. */
+export function evmWalletStepIssue(opts: {
+  evmAddress: string | null;
+  connectedAddress?: string | null;
+  chainId?: number;
+  sourceChain: SourceChainId;
+  cap: number;
+  allowance: number | null | undefined;
+  allowanceLoading?: boolean;
+  fallbackToReserve: boolean;
+}): string | null {
+  if (!isLiveEvmSourceChain(opts.sourceChain)) {
+    return "Pick Ethereum Sepolia, Base Sepolia or Arbitrum Sepolia.";
+  }
+  if (!(opts.cap >= 1)) return "Set an allowance cap of at least 1 USDC.";
+  const addr =
+    (opts.connectedAddress && isAddress(opts.connectedAddress) ? opts.connectedAddress : null) ??
+    (opts.evmAddress && isAddress(opts.evmAddress) ? opts.evmAddress : null);
+  if (!addr) return "Connect your EVM wallet to continue.";
+  const wanted = EVM_CHAIN_ID[opts.sourceChain];
+  if (opts.chainId != null && opts.chainId !== wanted) {
+    return `Switch your wallet to ${chainById(opts.sourceChain)?.label ?? "the selected network"}. Next stays off until the wallet is on that network.`;
+  }
+  if (opts.allowanceLoading || opts.allowance == null) return "Checking your USDC allowance…";
+  if (opts.allowance + 1e-9 < opts.cap && !opts.fallbackToReserve) {
+    return `Approve ${opts.cap} USDC first. Next stays off until the remaining allowance covers this cap, or you turn on the shared testnet reserve fallback.`;
+  }
+  return null;
+}
+
 function WalletAllowance({
   chain,
   cap,
@@ -186,6 +216,14 @@ function WalletAllowance({
   const decimals = src.data?.decimals ?? token?.decimals ?? 6;
   const onRightChain = evm.chainId === wanted;
   const low = (src.data?.usdc ?? 0) < 1;
+
+  // A reconnecting injected wallet already has evm.address, but the draft only
+  // records it on an explicit Connect click — which the trader never sees.
+  useEffect(() => {
+    if (!evm.address) return;
+    if (evmAddress && evm.address.toLowerCase() === evmAddress.toLowerCase()) return;
+    onAddress(evm.address);
+  }, [evm.address, evmAddress, onAddress]);
 
   const connect = async () => {
     setErr(null);
@@ -292,14 +330,23 @@ function WalletAllowance({
           <Switch checked={fallback} onChange={onFallback} label="Testnet fallback" disabled={disabled} />
         </div>
       </div>
-      {showRevoke && evm.isConnected && (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="primary" disabled={disabled || !spender || cap < 1} loading={busy === "approve" || writing} onClick={() => void sendApprove(capBase, "approve").catch(() => undefined)}>
-            Approve {cap} USDC
-          </Button>
-          <Button size="sm" variant="danger" disabled={disabled || !spender} loading={busy === "revoke" || writing} onClick={() => void sendApprove(0n, "revoke").catch(() => undefined)}>
-            Revoke (approve 0)
-          </Button>
+      {evm.isConnected && (
+        <div className="space-y-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button size="md" variant="primary" className="w-full sm:w-auto" disabled={disabled || !spender || cap < 1} loading={busy === "approve" || writing} onClick={() => void sendApprove(capBase, "approve").catch(() => undefined)}>
+              Approve {cap} USDC
+            </Button>
+            {showRevoke && (
+              <Button size="sm" variant="danger" className="w-full sm:w-auto" disabled={disabled || !spender} loading={busy === "revoke" || writing} onClick={() => void sendApprove(0n, "revoke").catch(() => undefined)}>
+                Revoke (approve 0)
+              </Button>
+            )}
+          </div>
+          {src.data?.allowance != null && cap >= 1 && src.data.allowance + 1e-9 < cap && (
+            <p className="text-[12.5px] leading-[18px] text-muted">
+              Tap Approve {cap} USDC so the keeper can pull this cap. You can revoke later.
+            </p>
+          )}
         </div>
       )}
       {(err || connectError) && <StatusNote tone="err">{err ?? connectError?.message}</StatusNote>}
