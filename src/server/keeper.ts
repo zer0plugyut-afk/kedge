@@ -1,6 +1,7 @@
 import "server-only";
 import { marketById, type MarketId } from "@/lib/markets";
 import { config } from "./config";
+import { dailyCapFromReasons, dailyCapResumesAt } from "@/lib/block-reason";
 import { decide, type Assessment, type Decision, type Position } from "@/lib/risk/engine";
 import { funding, marketSignals, type MarketSignals } from "./signals";
 import { store, type PositionRow } from "./store";
@@ -137,7 +138,9 @@ async function cycle() {
     const waiting = d.action === "blocked" && (spent.running || busy.now);
     const last = store.lastEvent(p.id, "decision");
     if (!waiting && (!last || last.action !== d.action || Date.now() - last.at > HEARTBEAT_MS)) {
-      store.log({ wallet: p.wallet, position_id: p.id, kind: "decision", action: d.action, title: title(p, d), data: { reasons: d.reasons, amount: d.amount, inputs, assessment: summarize(d.assessment), shadowPct: guard.shadowPct } });
+      const cap = d.action === "blocked" ? dailyCapFromReasons(d.reasons) : null;
+      const freesAt = cap ? dailyCapResumesAt(cap.cap, spent.window) : null;
+      store.log({ wallet: p.wallet, position_id: p.id, kind: "decision", action: d.action, title: title(p, d), data: { reasons: d.reasons, amount: d.amount, inputs, assessment: summarize(d.assessment), shadowPct: guard.shadowPct, ...(freesAt ? { freesAt } : {}) } });
     }
     if (d.action === "top_up") void topUp(p, d);
   }

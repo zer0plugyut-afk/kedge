@@ -120,9 +120,16 @@ export const store = {
   recentTopUps(limit = 10): TopUpRow[] {
     return (open().prepare("SELECT * FROM topups ORDER BY id DESC LIMIT ?").all(limit) as (Omit<TopUpRow, "steps"> & { steps: string })[]).map((r) => ({ ...r, steps: JSON.parse(r.steps) as Step[] }));
   },
-  spent24h(wallet: string): { spent: number; last: number | null; running: boolean } {
-    const r = open().prepare("SELECT COALESCE(SUM(CASE WHEN status != 'failed' THEN amount END), 0) AS s, MAX(started_at) AS l, SUM(status = 'running') AS run FROM topups WHERE wallet = ? AND started_at > ?").get(wallet, Date.now() - 86_400_000) as { s: number; l: number | null; run: number | null };
-    return { spent: r.s, last: r.l, running: (r.run ?? 0) > 0 };
+  spent24h(wallet: string): { spent: number; last: number | null; running: boolean; window: { amount: number; startedAt: number }[] } {
+    const rows = open().prepare("SELECT amount, started_at, status FROM topups WHERE wallet = ? AND started_at > ?").all(wallet, Date.now() - 86_400_000) as { amount: number; started_at: number; status: string }[];
+    const window = rows.filter((r) => r.status !== "failed").map((r) => ({ amount: r.amount, startedAt: r.started_at })).sort((a, b) => a.startedAt - b.startedAt);
+    const spent = window.reduce((s, x) => s + x.amount, 0);
+    const last = rows.reduce((l, r) => (l === null || r.started_at > l ? r.started_at : l), null as number | null);
+    return { spent, last, running: rows.some((r) => r.status === "running"), window };
+  },
+  /** Non-failed top-ups that counted toward the daily cap as of `at`. */
+  topUpWindow(wallet: string, at: number): { amount: number; startedAt: number }[] {
+    return (open().prepare("SELECT amount, started_at FROM topups WHERE wallet = ? AND started_at > ? AND started_at <= ? AND status != 'failed' ORDER BY started_at ASC").all(wallet, at - 86_400_000, at) as { amount: number; started_at: number }[]).map((r) => ({ amount: r.amount, startedAt: r.started_at }));
   },
   failStaleTopUps() {
     open().prepare("UPDATE topups SET status = 'failed', finished_at = ? WHERE status = 'running'").run(Date.now());

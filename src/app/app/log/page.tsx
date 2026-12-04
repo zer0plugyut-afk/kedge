@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { Empty, Segmented } from "@/components/ui/ui";
 import { useViewed } from "@/components/viewed";
 import { useLog } from "@/lib/api";
+import { explainBlock } from "@/lib/block-reason";
 import { num, pct, price, time, tz, usd } from "@/lib/format";
 import type { Event, Step, TxRef } from "@/lib/types";
 
@@ -58,9 +59,13 @@ export default function LogPage() {
 function Row({ e }: { e: Event }) {
   const [open, setOpen] = useState(false);
   const k = KIND[e.kind] ?? KIND.decision;
-  const tone = e.action === "top_up" || e.action === "done" ? "sky" : e.action === "blocked" || e.action === "failed" || e.action === "liquidated" ? "down" : e.action === "warn" ? "warn" : e.action === "hold" || e.action === "survived" ? "up" : k.tone;
-  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number; sourceChain?: string; confidential?: boolean };
+  const blocked = e.action === "blocked";
+  const tone = e.action === "top_up" || e.action === "done" ? "sky" : blocked || e.action === "failed" || e.action === "liquidated" ? "down" : e.action === "warn" ? "warn" : e.action === "hold" || e.action === "survived" ? "up" : k.tone;
+  const d = e.data as { steps?: Step[]; txs?: TxRef[]; reasons?: string[]; inputs?: Record<string, unknown>; assessment?: Record<string, number | null>; shadowPct?: number; sourceChain?: string; confidential?: boolean; freesAt?: number };
+  const block = blocked && d.reasons?.length ? explainBlock(d.reasons, { freesAt: typeof d.freesAt === "number" ? d.freesAt : null }) : null;
   const expandable = !!(d.steps?.length || d.inputs || d.reasons);
+  const actionLabel = block ? block.label : e.action.replace("_", " ");
+  const summary = block ? block.summary : d.reasons?.[0] ? d.reasons.join(" ") : null;
   return (
     <li className="px-2 py-3 sm:px-3">
       <button type="button" onClick={() => expandable && setOpen((o) => !o)} className={`flex w-full min-w-0 items-start gap-3 text-left ${expandable ? "cursor-pointer" : "cursor-default"}`}>
@@ -70,19 +75,26 @@ function Row({ e }: { e: Event }) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 text-[14.5px] tracking-[-0.015em]">{e.title}</span>
-            <Pill tone={tone}>{e.action.replace("_", " ")}</Pill>
+            <Pill tone={tone}>{actionLabel}</Pill>
             {d.shadowPct ? <Pill tone="sky" icon="eye">shadow {d.shadowPct}%</Pill> : null}
             {d.sourceChain ? <Pill tone="neutral">{d.sourceChain}</Pill> : null}
             {d.confidential ? <Pill tone="neutral" icon="lock">Confidential</Pill> : null}
           </span>
-          {d.reasons?.[0] && <span className="mt-0.5 block truncate text-[12.5px] text-muted">{d.reasons.join(" ")}</span>}
+          {summary && <span className="mt-0.5 block text-[12.5px] leading-snug break-words text-muted">{summary}</span>}
           <TxLinks txs={d.txs} />
         </span>
         <span className="shrink-0 text-[12px] text-muted">{time(e.at)}</span>
         {expandable && <Icon name="caret" size={14} className={`mt-1 text-ink/40 transition-transform ${open ? "rotate-180" : ""}`} />}
       </button>
       {open && (
-        <div className="mt-3 ml-11 grid gap-3 lg:grid-cols-2">
+        <div className="mt-3 ml-11 grid gap-3">
+          {block && (
+            <div className="rounded-2xl bg-down/10 px-4 py-3">
+              <div className="text-[13px] text-down">Why it was blocked</div>
+              <p className="mt-1 text-[13.5px] leading-snug text-ink">{block.why}</p>
+            </div>
+          )}
+          <div className="grid gap-3 lg:grid-cols-2">
           {d.steps?.length ? (
             <div className="rounded-2xl bg-well px-4 py-3.5">
               <StepsReceipt steps={d.steps} />
@@ -116,6 +128,7 @@ function Row({ e }: { e: Event }) {
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-muted">Margin source: {String(d.inputs.marginSource)}. {typeof d.sourceChain === "string" ? <>Source chain: {String(d.sourceChain)}.</> : null} <CoinGeckoMark text="" /></div>
             </div>
           )}
+          </div>
         </div>
       )}
     </li>
