@@ -12,7 +12,7 @@ const THEME = `try{var q=new URLSearchParams(location.search).get("theme");if(q)
 const URL_BASE = process.env.PUBLIC_URL || "https://kedge.up.railway.app";
 const TITLE = "Kedge: a liquidation guard for long-tail Solana perps";
 const DESCRIPTION =
-  "Kedge watches your perp with CoinGecko price, volatility, funding and Orca/Meteora/Raydium pool data, and tops up margin cross-chain through NEAR Intents before liquidation. On testnet that top-up runs on Tidepool, a free testnet version of NEAR Intents. Fund top-ups from your EVM wallet (optionally in confidential mode) or straight from your Solana wallet. The keeper is a deposit-only delegate: it can add margin, never withdraw.";
+  "Kedge is a liquidation guard for long-tail Solana perps on Velocity and Phoenix. It watches CoinGecko price, volatility, funding and Orca/Meteora/Raydium pool data, and tops up margin cross-chain through NEAR Intents before liquidation. Live keeper top-ups run on Velocity (Solana devnet). Phoenix is watched on mainnet, with a zero-spend dry run; Phoenix has no public perps testnet. Fund top-ups from your EVM wallet or your Solana wallet. The keeper can add margin, never withdraw.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(URL_BASE),

@@ -1,8 +1,10 @@
-<p align="center"><img src="docs/shots/landing-top-light.png" alt="Kedge landing (light): long-tail perps liquidate in minutes, Kedge gets margin there first. Live on Velocity devnet, with testnet top-ups from multiple chains." width="760"></p>
+<p align="center"><img src="docs/shots/landing-top-light.png" alt="Kedge landing (light): long-tail perps liquidate in minutes, Kedge gets margin there first. A liquidation guard for Velocity and Phoenix." width="760"></p>
 
 # Kedge
 
-Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift): it reads CoinGecko — not just a price, but the aggregate USD price versus each Orca, Meteora and Raydium pool, pool depth, 15-minute trade flow, OHLC-history volatility, and [Phoenix](https://docs.phoenix.trade) funding — every 15 seconds, and when the odds of liquidation climb it pulls USDC from your wallet — **your funds, your wallet, one capped signature** — through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)) and deposits it as margin — as a deposit-only delegate. You approve a cap once in any injected EVM wallet (Ethereum, Base or Arbitrum Sepolia for now); while you are away the keeper can only pull up to that cap and your daily limit, into your Velocity account, and can never withdraw. The shared testnet reserve is a labelled demo/testnet fallback.
+Long-tail perps can fall 20% in an hour. At 5× that's the whole margin, and your spare USDC is often on another chain. **Kedge is a liquidation guard** for [Velocity](https://docs.velocity.exchange) and [Phoenix](https://docs.phoenix.trade), two Solana perp exchanges. It reads CoinGecko — not just a price, but the aggregate USD price versus each Orca, Meteora and Raydium pool, pool depth, 15-minute trade flow, OHLC-history volatility, and Phoenix funding — every 15 seconds, and when the odds of liquidation climb it pulls USDC from your wallet — **your funds, your wallet, one capped signature** — through NEAR Intents (on testnet, [Tidepool](https://www.usetidepool.tech)).
+
+On **Velocity**, you can run the full guard today on Solana devnet: you approve a cap once in any injected EVM wallet (Ethereum, Base or Arbitrum Sepolia for now); while you are away the keeper can only pull up to that cap and your daily limit, into your Velocity account, as a deposit-only delegate, and can never withdraw. The shared testnet reserve is a labelled demo/testnet fallback. On **Phoenix**, Kedge watches live mainnet margin, markets and funding, and runs a zero-spend dry run of what the guard would do. A Kedge Solana program for Phoenix, [`programs/kedge-phoenix-guard`](programs/kedge-phoenix-guard), is built on Phoenix's official Rise SDK and tested with Phoenix's official LiteSVM fixtures. Phoenix has no public perps testnet, so top-ups there are shown as a dry run.
 
 - **30 seconds:** after `npm run dev`, open the app (you're on the public demo account) → Replay a crash → watch the 10 Oct 2025 FARTCOIN long get liquidated without the guard and survive with it, with four real testnet receipts.
 - **For agents:** [llms.txt](public/llms.txt) · [AGENTS.md](AGENTS.md) · `KEDGE_URL=http://localhost:3000 node scripts/agent-check.mjs`
@@ -43,7 +45,7 @@ One keeper serves every user. It is a single process that, every 15 seconds, rea
 | **Top-up** | **Your funds, your wallet, one capped signature.** Approve a cap in any injected EVM wallet (Ethereum / Base / Arbitrum Sepolia); while you are away the keeper `transferFrom`s up to that cap and your daily limit. [Tidepool](https://www.usetidepool.tech) routes test USDC → dUSDT on Solana devnet → Velocity deposit, ~30–60 s, receipts on every hop. Or approve a capped dUSDT allowance from your **Solana wallet** (SPL Token Approve to the keeper): each top-up goes straight from your wallet into your Velocity deposit, no bridge; revoke with SPL Revoke. Optional [Privacy mode](#privacy-mode) for EVM top-ups. The shared testnet reserve is a labelled demo/testnet fallback. |
 | **Log** | Per user: every decision keeps its CoinGecko inputs; every top-up keeps its transactions. |
 | **Replay / backtest** | 5-minute pool candles through a recorded crash, or up to years of CoinGecko history (hourly to 90 days, daily beyond, as far as CoinGecko keeps it — BTC daily OHLC from 2013, SOL from 2020). |
-| **Phoenix watch** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX (mainnet only). Kedge watches it read-only, priced by CoinGecko, and shows how the [mainnet guard program](#on-mainnet) would top it up. |
+| **Phoenix** | [Phoenix](https://docs.phoenix.trade) is a Solana perp DEX. Kedge watches live mainnet margin, markets and funding (priced by CoinGecko), and shows a zero-spend dry run of how the [guard program](#on-mainnet) would top it up. Phoenix has no public perps testnet, so those top-ups are shown as a dry run. |
 | **CoinGecko data** | A live panel of which endpoint feeds which decision, with numbers from this cycle: `/app/data`. |
 
 
@@ -157,10 +159,10 @@ WebSocket is **not** used. A 15-second keeper already shares a 10-second REST ca
 
 | Venue | Role in Kedge | Why |
 | --- | --- | --- |
-| **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | Trading venue and **hands-free guard on Solana devnet**. Account creation, faucet dUSDT, deposit-only delegate, real margin deposits. | A Solana perp DEX, forked from Drift. This is where Kedge executes. Devnet oracle is stale, so positions are paper; deposits are real. |
-| **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Read-only** watch of mainnet trader margin and CoinGecko-priced markets. The mainnet guard program is in the repo, tested on LiteSVM, and not deployed. | A Solana perp DEX by Ellipsis Labs. Mainnet only. The app signs nothing and moves nothing on Phoenix. See [On mainnet](#on-mainnet). |
+| **[Velocity](https://docs.velocity.exchange)** ([app](https://velocity.exchange)) | The **live testnet path**. Account creation, faucet dUSDT, deposit-only delegate, and real keeper top-ups on Solana devnet. This is the flow you can run today. | A Solana perp DEX, forked from Drift. Devnet oracle is stale, so positions are paper; deposits and top-ups are real. |
+| **[Phoenix](https://docs.phoenix.trade)** ([app](https://www.phoenix.trade)) | **Live mainnet watch** of trader margin, markets and funding, plus a **zero-spend mainnet dry run** of what the guard would do. The deposit-only guard program [`programs/kedge-phoenix-guard`](programs/kedge-phoenix-guard) is built on Phoenix's official Rise SDK (`phoenix-rise` CPI) and tested with Phoenix's official LiteSVM fixtures. It is not deployed; the app signs nothing and moves nothing on Phoenix. | A Solana perp DEX by Ellipsis Labs. Phoenix has no public perps testnet, so top-ups there are shown as a dry run. See [On mainnet](#on-mainnet). |
 
-This build stays on testnet and paper positions, with no mainnet spend.
+This build never spends on mainnet. Velocity top-ups are on testnet; Phoenix is watched on mainnet, read-only.
 
 ## Code structure
 
@@ -240,7 +242,9 @@ The keeper starts from `instrumentation.ts` and logs a decision when its action 
 | CoinGecko data | Real, live Pro API |
 | Velocity account, collateral, delegate | Real, Solana devnet |
 | Top-ups (Tidepool-supported source chain → Tidepool → Solana → Velocity) | Real testnet transactions |
-| Positions | **Paper**: opened at the live CoinGecko price, margined by real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale ([proof](https://explorer.solana.com/tx/2FBaC8sjxqMZrp6Kzz3KpE2fVGuT1ysKiePomGJkTTh2Tb48Zrcvpz65Nz8PoqozhWxhfG81ZKqELrEz6sPQMniN?cluster=devnet)) |
+| Positions | **Paper** on Velocity devnet: opened at the live CoinGecko price, margined by real Velocity collateral. Velocity devnet refuses fills because its oracle is ~46 days stale ([proof](https://explorer.solana.com/tx/2FBaC8sjxqMZrp6Kzz3KpE2fVGuT1ysKiePomGJkTTh2Tb48Zrcvpz65Nz8PoqozhWxhfG81ZKqELrEz6sPQMniN?cluster=devnet)) |
+| Phoenix watch | **Real, read-only**: live mainnet trader margin, markets and funding, priced by CoinGecko. Nothing is signed or moved. |
+| Mainnet dry run | **Real reads, zero spend**: live Phoenix and Velocity mainnet positions, the same `decide()` engine, and 1Click quotes with `dry: true`. Never signs or sends a mainnet transaction. |
 | Shadow price | Simulated on request, labelled |
 | Crash replay | Historical CoinGecko candles; top-ups real or simulated, labelled |
 | Backtest | Historical closes, bridging modelled as a one-bar delay |
@@ -302,4 +306,4 @@ Needs Node 24 (`node:sqlite`). The reserves need Tidepool test USDC (NEAR and EV
 
 Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_source=kedge&utm_medium=referral) ([brand guidelines](https://brand.coingecko.com/resources/attribution-guide)). Official combination mark is in `public/brand/`, from the [CoinGecko Brand Kit](https://brand.coingecko.com/resources/brand-kit).
 
-Cross-chain top-ups are built for NEAR Intents and, on testnet, run on [Tidepool](https://www.usetidepool.tech). Perps: trading and top-ups on [Velocity](https://docs.velocity.exchange) (Solana perp DEX, forked from Drift) devnet; [Phoenix](https://docs.phoenix.trade) is watched read-only. Marks for Velocity and Phoenix come from their official sites (see `public/brand/SOURCE.txt`). Not financial advice.
+Cross-chain top-ups are built for NEAR Intents and, on testnet, run on [Tidepool](https://www.usetidepool.tech). Perps: [Velocity](https://docs.velocity.exchange) (a Solana perp DEX, forked from Drift) is the live testnet path, with real keeper top-ups on Solana devnet; [Phoenix](https://docs.phoenix.trade) is watched on mainnet, with a zero-spend dry run. Phoenix has no public perps testnet, so top-ups there are shown as a dry run. Marks for Velocity and Phoenix come from their official sites (see `public/brand/SOURCE.txt`). Not financial advice.

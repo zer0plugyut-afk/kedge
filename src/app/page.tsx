@@ -30,7 +30,7 @@ export default function Landing() {
             <Brand size={28} text="text-[22px]" />
           </Link>
           <nav className="hidden items-center gap-1 text-[14px] text-ink/60 md:flex">
-            {[["#problem", "Problem"], ["#market", "How Kedge reads the market"], ["#how", "How it works"], ["#trust", "Trust"], ["#live", "Live data"]].map(([h, l]) => (
+            {[["#problem", "Problem"], ["#venues", "Works with"], ["#market", "How Kedge reads the market"], ["#how", "How it works"], ["#trust", "Trust"], ["#live", "Live data"]].map(([h, l]) => (
               <a key={h} href={h} className="rounded-full px-3 py-1.5 hover:bg-ink/[0.04] hover:text-ink">{l}</a>
             ))}
             <Link href="/app/docs" className="rounded-full px-3 py-1.5 hover:bg-ink/[0.04] hover:text-ink">Docs</Link>
@@ -47,13 +47,13 @@ export default function Landing() {
         <section className="grid items-center gap-10 pt-14 pb-12 lg:grid-cols-[1fr_1.05fr] lg:pt-20">
           <div className="rise-in">
             <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-[12.5px] text-ink/70 ring-1 ring-inset ring-ink/[0.08]">
-              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-up" /> Live on Velocity devnet · testnet top-ups from multiple chains
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-up" /> Velocity on Solana devnet · Phoenix on mainnet
             </span>
             <h1 className="mt-5 text-[44px] leading-[46px] tracking-[-0.055em] sm:text-[58px] sm:leading-[58px]">
               Long-tail perps liquidate in minutes. <span className="text-ink/40">Kedge gets margin there first.</span>
             </h1>
             <p className="mt-5 max-w-[52ch] text-[16.5px] leading-[25px] text-ink/65">
-              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> (a Solana perp DEX, forked from Drift). It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from your wallet — your funds, your wallet, one capped signature — through NEAR Intents and lands it as margin, as a deposit-only delegate. On testnet that top-up runs on <TidepoolLink />. The shared testnet reserve is only a labelled demo fallback. <PhoenixLink>Phoenix</PhoenixLink> positions are watched read-only (Phoenix is mainnet-only).
+              A liquidation guard for memecoin and new-listing perps on <VelocityLink>Velocity</VelocityLink> and <PhoenixLink>Phoenix</PhoenixLink>, two Solana perp exchanges. It reads CoinGecko price, volatility and Solana pool depth every 15 seconds, and when the odds of liquidation climb it pulls USDC from your wallet — your funds, your wallet, one capped signature — through NEAR Intents. On testnet that top-up runs on <TidepoolLink />. The shared testnet reserve is only a labelled demo fallback.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Button href="/app" variant="primary" size="lg" icon="play">See the live demo</Button>
@@ -82,6 +82,47 @@ export default function Landing() {
           <Strip icon="live" label="CoinGecko calls" value={s ? num(s.coingeckoCalls, 0) : "…"} sub="since boot, cached" />
         </section>
 
+        {/* Venues */}
+        <Block id="venues" kicker="Works with" title="A guard for Velocity and for Phoenix.">
+          <div className="grid gap-3 md:grid-cols-2">
+            <article className="panel flex flex-col rounded-[22px] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <VelocityMark />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-up/10 px-2.5 py-0.5 text-[12px] text-up ring-1 ring-inset ring-up/20">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-up" /> Live on Solana devnet
+                </span>
+              </div>
+              <h3 className="mt-5 text-[20px] tracking-[-0.03em]">Try the live top-up here.</h3>
+              <p className="mt-2 flex-1 text-[14px] leading-[21px] text-ink/65">
+                On <VelocityLink>Velocity</VelocityLink> you can run the full guard today: connect a wallet, set a cap, and the keeper adds margin for real, as a deposit-only delegate. This is the path to try now.
+              </p>
+              <Link href="/app" className="mt-4 inline-flex items-center gap-1 text-[13px] text-sky-ink hover:underline">
+                Open the Velocity demo <Icon name="arrow-right" size={13} />
+              </Link>
+            </article>
+            <article className="panel flex flex-col rounded-[22px] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <PhoenixMark />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-tail/15 px-2.5 py-0.5 text-[12px] text-tail-ink ring-1 ring-inset ring-tail/25">
+                  Mainnet watch · dry run
+                </span>
+              </div>
+              <h3 className="mt-5 text-[20px] tracking-[-0.03em]">Watch live Phoenix positions.</h3>
+              <p className="mt-2 flex-1 text-[14px] leading-[21px] text-ink/65">
+                On <PhoenixLink>Phoenix</PhoenixLink> Kedge watches live mainnet margin, markets and funding, and shows a zero-spend dry run of what the guard would do. A Kedge program for Phoenix is built on Phoenix&apos;s official SDK and tested with Phoenix&apos;s official test fixtures. Phoenix has no public perps testnet, so top-ups there are shown as a dry run.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
+                <Link href="/app/phoenix" className="inline-flex items-center gap-1 text-[13px] text-sky-ink hover:underline">
+                  Phoenix watch <Icon name="arrow-right" size={13} />
+                </Link>
+                <Link href="/app/mainnet" className="inline-flex items-center gap-1 text-[13px] text-sky-ink hover:underline">
+                  Mainnet dry run <Icon name="arrow-right" size={13} />
+                </Link>
+              </div>
+            </article>
+          </div>
+        </Block>
+
         {/* Problem */}
         <Block id="problem" kicker="The problem" title="On thin markets, the move beats the human.">
           <div className="grid gap-3 md:grid-cols-3">
@@ -106,7 +147,7 @@ export default function Landing() {
               { icon: "pulse" as const, title: "CoinGecko signals", body: "Aggregate price versus each Orca, Meteora and Raydium pool, depth, 15-minute trade flow, OHLC-history volatility and Phoenix funding — all of it feeds decide()." },
               { icon: "overview" as const, title: "Odds, not just health", body: "Health and the chance price touches your liquidation within an hour, with volatility scaled up for thin pools." },
               { icon: "bridge" as const, title: "Your funds, one capped signature", body: <>Approve a cap once, in your EVM wallet (bridged through <TidepoolLink />, with an optional confidential mode that hides which wallet paid) or in your Solana wallet (dUSDT straight into Velocity). While you are away the keeper can only pull up to that cap and your daily limit, into your Velocity account. It can never withdraw. The shared testnet reserve is a labelled demo fallback.</> },
-              { icon: "shield" as const, title: "Margin lands", body: <>The keeper deposits it into your <VelocityLink>Velocity</VelocityLink> account as a deposit-only delegate. Health goes back to your target.</> },
+              { icon: "shield" as const, title: "Margin lands", body: <>On <VelocityLink>Velocity</VelocityLink>, the keeper deposits it into your account as a deposit-only delegate. On <PhoenixLink>Phoenix</PhoenixLink>, the same decision is shown as a dry run against live mainnet positions.</> },
             ]).map(({ icon, title, body }, i) => (
               <li key={typeof title === "string" ? title : i} className="panel relative rounded-[22px] p-5">
                 <div className="flex items-center justify-between">
@@ -167,7 +208,7 @@ export default function Landing() {
           <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
             <div>
               <h2 className="text-[32px] leading-9 tracking-[-0.045em]">Try it with a test wallet.</h2>
-              <p className="mt-2 max-w-[56ch] text-[15px] leading-[22px] opacity-70">Connect Phantom or Solflare on devnet, claim test dUSDT, set up the guard in one transaction and open a paper long. Or switch the app to Mainnet for a zero-spend dry run on real Phoenix and Velocity positions.</p>
+              <p className="mt-2 max-w-[56ch] text-[15px] leading-[22px] opacity-70">On Velocity, connect Phantom or Solflare on devnet, claim test dUSDT, set up the guard and open a paper long — the keeper top-ups are real. On Phoenix, switch the app to Mainnet for a zero-spend dry run on live positions.</p>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <Link href="/app" className="inline-flex h-12 items-center gap-2 rounded-full bg-paper px-6 text-[15px] text-ink hover:opacity-90">Open app <Icon name="arrow-right" size={16} /></Link>
@@ -186,7 +227,7 @@ export default function Landing() {
             <PhoenixMark />
             <span>NEAR Intents on testnet via <TidepoolLink className="text-inherit" /></span>
             <a className="hover:text-ink" href="/llms.txt">llms.txt</a>
-            <span>Testnet only. Not financial advice.</span>
+            <span>Velocity top-ups are on testnet. Phoenix is watched on mainnet, read-only. Not financial advice.</span>
           </div>
         </div>
       </footer>
