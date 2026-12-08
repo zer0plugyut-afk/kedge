@@ -1,84 +1,102 @@
 # Kedge
 
-> Liquidation guard for long-tail perps on Velocity (https://docs.velocity.exchange, a Solana perp DEX forked from Drift) and Phoenix (https://docs.phoenix.trade). Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when the odds of liquidation climb, tops up margin from the trader's own EVM wallet — your funds, your wallet, one capped signature — through NEAR Intents.
+> Liquidation guard for long-tail perps on Velocity (https://docs.velocity.exchange, a Solana perp DEX forked from Drift) and Phoenix (https://docs.phoenix.trade). Long-tail perps can fall 20% in an hour; at 5× leverage that's the whole margin. Kedge watches a position with CoinGecko data (price, 5-minute volatility, Orca/Meteora/Raydium pool depth and trades, Phoenix funding) and, when health or the odds of liquidation cross the trader's line, tops up margin from the trader's own wallet — your funds, your wallet, one capped signature.
 >
-> Velocity is the live testnet path: after a one-time capped ERC-20 approve, the keeper transferFroms (only up to the cap and daily limit) while the user is away; Tidepool (a free testnet version of NEAR Intents, https://www.usetidepool.tech) routes test USDC from Ethereum, Base or Arbitrum Sepolia → dUSDT on Solana devnet → deposited into that user's Velocity account by Kedge's keeper acting as a deposit-only delegate. The shared testnet reserve is a labelled demo/testnet fallback. One keeper serves every user; settings, caps, budget and the decision log are per wallet, and a Velocity top-up only ever lands in that user's account. The keeper can never withdraw from Velocity.
->
-> Phoenix is watched on mainnet: live trader margin, markets and funding, plus a zero-spend dry run of what the guard would do. The deposit-only guard program programs/kedge-phoenix-guard is built on Phoenix's official Rise SDK and tested with Phoenix's official LiteSVM fixtures; it is not deployed, and the app never signs or spends on mainnet. Phoenix has no public perps testnet, so top-ups there are shown as a dry run. Data provided by CoinGecko API.
+> Velocity is the live testnet path (Solana devnet), with real keeper top-ups. Phoenix is watched on mainnet: live trader margin, markets and funding, plus a zero-spend dry run. Data provided by CoinGecko API.
 
 Docs: /app/docs
 CoinGecko endpoint map: /app/data
-Human + agent guide: https://github.com/zer0plugyut-afk/kedge/blob/main/AGENTS.md (repo may be private until submission)
+Agent guide: AGENTS.md (repo root)
+Human guide: README.md (repo root)
 
-## On mainnet
-- Testnet today: Velocity (Solana devnet) runs the hands-free guard with Velocity's deposit-only delegate.
-- Mainnet: Phoenix is guarded through Kedge's Solana program programs/kedge-phoenix-guard (Pinocchio + phoenix-rise CPI). Phoenix has no devnet or testnet.
-- How it works: one user signature opens a guard. A per-user PDA owns a new Phoenix trader account, and the user's wallet becomes the position authority, so the user trades as usual. The user funds a guard vault with USDC and sets a per-top-up cap and a daily cap.
-- The keeper can only call keeper_deposit (vault -> Ember -> Phoenix margin, within the caps). It cannot withdraw, trade, change caps, swap the keeper or close the guard. Phoenix itself refuses the keeper as trader (IncorrectAuthority).
-- Only the user can withdraw, and only to a USDC account the user owns. The user can revoke or rotate the keeper, change caps, or close the guard.
-- Status: tested on LiteSVM against Phoenix's real programs and official Rise fixture. Not deployed; it needs an audit and real funds. The app never signs or spends on mainnet.
-- Guard account: guard PDA ["guard", user] (user, keeper, keeper_enabled, max_topup, daily_cap, UTC day, spent_today) and authority PDA ["authority", user] (the Phoenix trader wallet; owns the Phoenix trader account, the USDC guard vault and the Phoenix collateral account). Signers: init/user_withdraw/set_limits/set_keeper/close = user; keeper_deposit = the named keeper while enabled. Caps fail on chain (6002 per top-up, 6003 daily). Exit: revoke, user_withdraw everything to the user's own USDC account, close.
+## 1. What Kedge is
+- A liquidation guard: it adds margin automatically before liquidation, capped, logged and reversible.
+- Velocity: live testnet guard on Solana devnet with real keeper top-ups into the user's Velocity account.
+- Phoenix: live mainnet watch and zero-spend dry run.
 
-- Funding options: your EVM wallet (capped ERC-20 approve, bridged by Tidepool), your Solana wallet (SPL Token Approve of a capped dUSDT allowance to the keeper; top-ups go straight into your Velocity deposit; revoke with SPL Revoke; POST /api/tx/allowance builds the unsigned approve or revoke), or the labelled shared testnet reserve.
-- Privacy mode (optional, off by default): guard field confidential: true makes top-up quotes use Tidepool confidentiality "basic". It hides which EVM wallet funded the top-up (no public tx links it to the Solana account). The amount deposited into the perps margin is still visible on-chain. About one to two minutes slower. The viewKey stays server-side; confidential receipts show a Confidential badge and omit the EVM address.
+## 2. How the guard works
+- Delegate access: the keeper is the Velocity account's delegate. Velocity's program lets a delegate deposit and refuses a delegate's withdrawals.
+- Capped and revocable allowance: the user approves a cap once in their own wallet; the keeper can only pull up to that cap and the daily limit. Revoke with approve(0) (EVM) or SPL Revoke (Solana).
+- Keeper top-up near liquidation: one keeper serves every user. Every 15 s it reads CoinGecko once per market and runs decide() per position: hold, warn, top_up or blocked. Settings, caps, budget and logs are per wallet; a top-up only ever lands in that user's Velocity account.
+- Decision log: each decision keeps its CoinGecko inputs; each top-up keeps its transactions. Blocked entries name the reason: guard paused, already in progress, cooldown, daily limit used (with when it frees up), not enough funds, no deposit permission, no trading account. GET /api/log/{wallet}
 
-## What's real vs simulated
-- Real: CoinGecko data (Pro API, x-cg-pro-api-key), Velocity devnet account/collateral/delegate, per-user capped EVM allowance (approve + keeper transferFrom while away), every top-up hop (origin-chain tx, Tidepool settlement, Solana payout, Velocity deposit into that user's account only). The shared testnet reserve is a labelled demo/testnet fallback.
-- Paper: positions (opened at the live CoinGecko price, margined by real Velocity collateral) because Velocity devnet refuses fills while its oracle is stale.
-- Simulated on request, always labelled: shadow price, crash-replay prices.
-- POST /api/demo/run is demo output: a narrated historical crash plus real receipts from a past live replay. It does not execute a new top-up (executedLive: false).
+## 3. Live testnet on Velocity
+- Setup: one v0 transaction (ATA, faucet mint, init, deposit, set the keeper as deposit-only delegate). Existing Velocity accounts skip creation.
+- Your EVM wallet: one capped ERC-20 approve on Ethereum, Base or Arbitrum Sepolia; the keeper transferFroms test USDC while the user is away; Tidepool (testnet of NEAR Intents, https://www.usetidepool.tech) routes it to dUSDT on Solana devnet; the keeper deposits it into the user's Velocity account.
+- Your Solana wallet: one SPL Token Approve of a capped dUSDT allowance to the keeper; each top-up moves dUSDT from the user's token account straight into the user's Velocity account in one transaction, no bridge.
+- Shared testnet reserve: labelled demo/testnet fallback (the public demo uses it).
+- Positions on Velocity devnet are paper (live CoinGecko price, real Velocity collateral); deposits and top-ups are real.
 
-## Try it as an agent
+## 4. Phoenix on mainnet
+- Phoenix watch: GET /api/phoenix/{authority} — live mainnet trader margin, markets and funding, priced by CoinGecko. Read-only.
+- Mainnet dry run: GET /api/mainnet/simulate?trader={wallet} — live Phoenix and Velocity mainnet positions, decide() as a dry run, NEAR Intents 1Click quotes with dry: true. signed: false, spent: false. Never sends a transaction.
+
+## 5. Confidential mode
+- Optional, off by default. Guard field confidential: true makes Tidepool top-up quotes use confidentiality "basic". It hides which EVM wallet funded the top-up (no public tx links it to the Solana account). The amount deposited into the perps margin is still visible on chain. About one to two minutes slower. The viewKey stays server-side; confidential receipts show a Confidential badge and omit the EVM address.
+
+## 6. Revoke and safety limits
+- Pause the guard: the keeper checks and logs but never tops up.
+- Revoke the delegate: POST /api/tx/delegate {wallet, revoke: true} (unsigned tx), relay with POST /api/tx/send.
+- Revoke the EVM allowance: approve(0). Revoke the Solana allowance: POST /api/tx/allowance {wallet, revoke: true}.
+- Limits (default, range): per-top-up 25 dUSDT (1–50), daily cap 100 dUSDT (1–200, rolling 24 h), cooldown 3 min, EVM allowance cap 50 USDC, Solana allowance cap 50 dUSDT.
+
+## 7. API and try it as an agent
 
 No auth for reads. Set a base URL, then:
 
     H=${KEDGE_URL:-http://localhost:3000}   # or H=<your-deploy-url>
+
+    # 1. Service and CoinGecko live?
     curl -s $H/api/health
     curl -s $H/api/chains
     curl -s $H/api/coingecko
+
+    # 2. Signals and a risk decision
     curl -s $H/api/coingecko/signals?market=FARTCOIN
     curl -s "$H/api/coingecko/ohlc?market=SOL&days=max"
     curl -s $H/api/coingecko/trades?market=FARTCOIN
     curl -s $H/api/risk/FARTCOIN
+
+    # 3. Narrated crash demo (demo output, moves no funds), then verify receipts on chain
     curl -s -X POST $H/api/demo/run
     curl -s $H/api/verify
-    curl -s "$H/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z"  # dry run, never spends
+
+    # 4. Public demo account and decision log
+    curl -s $H/api/status
+
+    # 5. Phoenix on mainnet: zero-spend dry run
+    curl -s "$H/api/mainnet/simulate?trader=H6vnSMKRdy3rzE4ogpCnyd685ovxXUNfdRyxG93gJA4Z"
 
 One-shot: `KEDGE_URL=${KEDGE_URL:-http://localhost:3000} node scripts/agent-check.mjs`
 Throwaway wallet through faucet, setup, guard (shared testnet reserve) and a paper long: `KEDGE_URL=… node scripts/agent-demo.mjs`
 
-## CoinGecko endpoints (all used, none ornamental)
-- /simple/price — live USD price → health
-- /coins/{id}/market_chart?days=1 — 5-minute σ
-- /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; BTC OHLC from 2013, SOL from 2020)
-- /coins/{id}/ohlc and /ohlc/range — longer charts
-- /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier; each pool vs CoinGecko aggregate and cross-pool divergence
-- /onchain/networks/solana/pools/{pool}/ohlcv/minute — 5-minute DEX candles, crash replays
-- /onchain/networks/solana/pools/{pool}/trades — 15-minute net flow
-- /derivatives/exchanges/phoenix — funding and open interest
-Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached server-side. WebSocket is not used.
-
-## Other read APIs
-- GET /api/status — keeper, reserves (per source chain), Velocity oracle age, recent top-ups
-- GET /api/chains — Tidepool source chains, which are live, balances, evmSpender, and honest reasons for the rest
-- GET /api/evm/source?chain=base-sepolia&owner=0x… — public read of USDC balance, remaining allowance, spender and faucet link. Never spends.
+### Read APIs
+- GET /api/health — service, keeper, CoinGecko status
+- GET /api/status — keeper, reserves (per source chain), Velocity oracle age, recent top-ups, demo wallet
+- GET /api/chains — Tidepool source chains, which are live, balances, evmSpender
+- GET /api/coingecko — CoinGecko endpoints in use, what they drive, cache stats
+- GET /api/evm/source?chain=base-sepolia&owner=0x… — USDC balance, remaining allowance, spender, faucet link. Never spends.
+- GET /api/tx/allowance?wallet= — remaining Solana dUSDT allowance
 - GET /api/markets — per-market signals (same payload as /api/coingecko/signals)
 - GET /api/candles?market=FARTCOIN&range=24h|30d|1y|max
 - GET /api/account/{wallet} — collateral, delegate, positions, live decision
-- GET /api/log/{wallet}?limit=50 — decisions with inputs; top-ups with receipts
+- GET /api/log/{wallet}?limit=50 — decisions with inputs and blocked reasons; top-ups with receipts
 - GET /api/backtest?market=FARTCOIN&side=long&leverage=5&days=60
 - GET /api/replay — crash scenarios and any running replay
-- GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko. The /app/phoenix page prefills the connected wallet and shows the Guard on Phoenix steps.
-- GET /api/mainnet/simulate?trader={wallet} — Mainnet dry run: Phoenix + Velocity positions, decide() as 'dry run', NEAR Intents 1Click quotes with dry: true. signed: false, spent: false. Never sends a transaction.
+- GET /api/phoenix/{authority} — read-only Phoenix (mainnet) trader margin, priced by CoinGecko
+- GET /api/mainnet/simulate?trader={wallet} — Mainnet dry run (dry: true)
+- GET /api/verify — re-reads the verified transactions on chain
 
-## Write
+### Write APIs
 - POST /api/faucet {wallet, sol:true} — 1,000 dUSDT + up to 0.05 devnet SOL, once per wallet per 12 h
 - POST /api/tx/setup {wallet, deposit} — unsigned v0 tx (base64)
 - POST /api/tx/delegate {wallet, revoke?} · POST /api/tx/deposit {wallet, amount}
+- POST /api/tx/allowance {wallet, cap} or {wallet, revoke: true} — unsigned Solana allowance approve / revoke
 - POST /api/tx/send {wallet, kind: setup|delegate|revoke|deposit, tx} — relay a wallet-signed tx
 - POST /api/guard {message, signature} — signed message, action save-guard
 - POST /api/positions {message, signature} — open-position or close-position
 - POST /api/replay {scenario: "fartcoin-2025-10-10" | "sol-2025-10-10", real: false}
+- POST /api/demo/run (also GET) — narrated historical crash plus real receipts; demo output (executedLive: false)
 
 Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16–64 hex chars, single use; issued within 5 minutes):
 
@@ -92,3 +110,22 @@ Signed message format (ed25519 over the UTF-8 text, signature base58; nonce 16�
     Issued: <ISO time>
 
 Verbs: save-guard → "save your guard settings", open-position → "open a paper position", close-position → "close a paper position".
+
+## 8. Architecture and tech stack
+- Next.js 16 App Router, React 19, TypeScript, Tailwind 4. Node 24 (node:sqlite). Deployed on Railway.
+- Solana: @solana/web3.js, @solana/spl-token, Wallet Standard, @velocity-exchange/sdk. EVM: wagmi + viem.
+- Bridging: Tidepool (testnet of NEAR Intents); NEAR Intents 1Click dry quotes for the mainnet dry run.
+
+### CoinGecko endpoints (all used)
+- /simple/price — live USD price → health
+- /coins/{id}/market_chart?days=1 — 5-minute σ
+- /coins/{id}/market_chart/range — backtests (hourly 2–90d, daily beyond; BTC OHLC from 2013, SOL from 2020)
+- /coins/{id}/ohlc and /ohlc/range — longer charts
+- /onchain/networks/solana/tokens/{mint}/pools — Orca/Meteora/Raydium depth → grade and σ multiplier; each pool vs CoinGecko aggregate and cross-pool divergence
+- /onchain/networks/solana/pools/{pool}/ohlcv/minute — 5-minute DEX candles, crash replays
+- /onchain/networks/solana/pools/{pool}/trades — 15-minute net flow
+- /derivatives/exchanges/phoenix — funding and open interest
+Auth: x-cg-pro-api-key against https://pro-api.coingecko.com/api/v3. Cached server-side.
+
+## 9. Hackathon
+- Superteam × CoinGecko "Long Tail" — Trading & Financial Markets with CoinGecko Data (1–15 Dec 2026), Trading track.
