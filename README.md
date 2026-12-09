@@ -362,21 +362,3 @@ kedge/
 └── .env.example
 ```
 
-## 9. Hackathon
-
-Built for **Superteam × CoinGecko "Long Tail" — Trading & Financial Markets with CoinGecko Data** (1–15 Dec 2026), **Trading track**.
-
-The track asks for tools that help traders **manage positions** on Solana, with **the numbers right and the risk visible**. Kedge is a risk dashboard plus an execution path: CoinGecko data decides when and how much to add; Solana holds the account, the delegate constraint, and the deposit.
-
-| Criterion (from the listing) | How Kedge meets it |
-| --- | --- |
-| **Usefulness** — a real problem for a specific user, something they'd use next week | A perp trader on a long-tail market who cannot sit on the book. Caps, a revoke button, and a deposit-only delegate are the product, not a dashboard of prices. |
-| **CoinGecko data at work** — the data drives the product, and it's used well | Price, 5-minute σ, pool depth, pool trades and Phoenix funding all go into `decide()`. Charts and backtests use onchain OHLCV and `/ohlc` / `market_chart/range`. Live map: `/app/data`. |
-| **Execution** — works end to end, a judge can run it from the README | This README, `.env.example`, `npm test` (13 tests on the pure engine), `node scripts/agent-check.mjs` and `scripts/agent-demo.mjs`. |
-| **Solana integration** — onchain data, wallets, programs | Wallet Standard connect; server-built v0 transactions; Velocity devnet account, faucet, delegate and deposit; Phoenix mainnet reads; browser never talks to an RPC. |
-| **Design and demo** — clear UX and a clear 3-minute story | Landing, frosted sidebar, light/dark, the crash replay with receipts. The shortest path is Replay a crash. |
-| **This track's lens: are the numbers right, and is the risk handled?** | Health, liq price and odds are derived in `src/lib/risk/engine.ts` (tested). Every log line stores the inputs so a number can be recomputed. Risk handled: caps, cooldown, funds check, deposit-only delegate, revoke, and honest labels for paper positions and shadow/replay. |
-
-<p align="center"><img src="docs/shots/docs.png" alt="In-app Docs" width="760"></p>
-
-**Attribution.** Data provided by [CoinGecko](https://www.coingecko.com/en/api?utm_source=kedge&utm_medium=referral) ([brand guidelines](https://brand.coingecko.com/resources/attribution-guide)). Official combination mark is in `public/brand/`, from the [CoinGecko Brand Kit](https://brand.coingecko.com/resources/brand-kit). Cross-chain top-ups are built for NEAR Intents and, on testnet, run on [Tidepool](https://www.usetidepool.tech). Perps: [Velocity](https://docs.velocity.exchange) (Solana devnet, real keeper top-ups) and [Phoenix](https://docs.phoenix.trade) (mainnet watch and zero-spend dry run). Marks for Velocity and Phoenix come from their official sites (see `public/brand/SOURCE.txt`). Not financial advice.
