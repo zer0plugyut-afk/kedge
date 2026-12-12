@@ -35,20 +35,38 @@ function client(wallet: IWallet, authority?: PublicKey) {
   });
 }
 
-/** Markets client: perp/spot market accounts and oracles, refreshed at most once a minute. */
-const mc = shared("velocity-markets", () => ({ v: null as { at: number; value: Promise<VelocityClient> } | null }));
+/**
+ * Markets client: perp/spot market accounts and oracles. One client for the life of the process; its accounts are
+ * re-read in place at most once a minute. (Rebuilding the client every minute leaked: each new watch-only wallet's
+ * signing closures kept the previous client alive, so every old client stayed in memory.)
+ */
+const mc = shared("velocity-markets", () => ({ client: null as Promise<VelocityClient> | null, refreshedAt: 0, refreshing: null as Promise<void> | null }));
 async function marketClient(): Promise<VelocityClient> {
-  const markets = mc.v;
-  if (markets && Date.now() - markets.at < 60_000) return markets.value;
-  const value = (async () => {
-    const c = client(watchOnly(config.keeper().publicKey));
-    await c.subscribe();
-    return c;
-  })();
-  const prev = markets;
-  mc.v = { at: Date.now(), value };
-  value.then(() => prev?.value.then((p) => p.unsubscribe()).catch(() => undefined), () => (mc.v = null));
-  return value;
+  if (!mc.client) {
+    const created = (async () => {
+      const c = client(watchOnly(config.keeper().publicKey));
+      await c.subscribe();
+      return c;
+    })();
+    mc.client = created;
+    mc.refreshedAt = Date.now();
+    created.catch(() => {
+      if (mc.client === created) mc.client = null;
+    });
+    return created;
+  }
+  const c = await mc.client;
+  if (Date.now() - mc.refreshedAt >= 60_000 && !mc.refreshing) {
+    mc.refreshedAt = Date.now();
+    // Same freshness as before: reload the market and oracle accounts without building a new client.
+    mc.refreshing = c.accountSubscriber
+      .fetch()
+      .catch(() => undefined)
+      .finally(() => {
+        mc.refreshing = null;
+      });
+  }
+  return c;
 }
 
 export type VelocityMarket = { index: number; symbol: string; maintenanceRatio: number; initialRatio: number; oraclePrice: number; oracleSlot: number; currentSlot: number; oracleAgeHours: number };
